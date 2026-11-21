@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, post_button, slip with context %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Hello, {{ session.full_name.split(' ')[0] }}</h1>
+  <p class="muted" style="margin:0">{{ active|length }} borrowed, {{ reservations|length }} reserved. Limit: {{ max_active }} books.</p></div>
+  <div class="row"><a class="btn" href="{{ url_for('books') }}">Find a book</a><a class="btn ghost" href="{{ url_for('equipment_catalog') }}">Borrow a laptop</a></div>
+</div>
+
+{% for l in overdue %}
+  <div class="alert late" role="alert"><strong>{{ l.books.title }} is {{ l.late_days }} {{ 'day' if l.late_days == 1 else 'days' }} overdue</strong>
+  It was due on {{ l.due_date }}. Please return it to the library. Fine so far: {{ currency }}{{ '%.2f'|format(l.fine) }}.</div>
+{% endfor %}
+{% for l in due_soon %}
+  <div class="alert"><strong>{{ l.books.title }} is due {% if l.days_left == 0 %}today{% elif l.days_left == 1 %}tomorrow{% else %}in {{ l.days_left }} days{% endif %}</strong>
+  Return it by {{ l.due_date }} to avoid a fine of {{ currency }}{{ '%.2f'|format(fine_per_day) }} per day.</div>
+{% endfor %}
+
+<h2>Borrowed now</h2>
+{% if active %}<div class="slips">{% for l in active %}{{ slip(l) }}{% endfor %}</div>
+{% else %}<div class="empty">Nothing borrowed. Reserve a book and a librarian will issue it on your pickup date.</div>{% endif %}
+
+<h2>Open reservations</h2>
+{% if reservations %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Book</th><th>Copies</th><th>Pickup date</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for r in reservations %}
+    <tr><td>{{ r.books.title }}</td><td>{{ r.quantity }}</td><td>{{ r.pickup_date }}</td>
+      <td>{{ badge(r.status) }}{% if r.status == 'Approved' %} <span class="small muted">Ready to collect</span>{% endif %}</td>
+      <td class="actions">{{ post_button(url_for('cancel_reservation', rid=r.id), 'Cancel', 'btn danger sm', 'Cancel this reservation?') }}</td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<div class="empty">No open reservations.</div>{% endif %}
+
+{% if notes %}
+<h2>New notifications</h2>
+<div class="table-wrap"><table><tbody>
+  {% for n in notes %}<tr><td><strong>{{ n.title }}</strong><br><span class="muted">{{ n.message }}</span></td><td class="small muted">{{ n.created_at[:10] }}</td></tr>{% endfor %}
+</tbody></table></div>
+<p style="margin-top:.5rem"><a href="{{ url_for('notifications') }}">Open all notifications</a> (this marks them as read)</p>
+{% endif %}
+<p class="small muted" style="margin-top:2rem">Loan period: {{ borrow_days }} days from the day you collect the book. Late fine: {{ currency }}{{ '%.2f'|format(fine_per_day) }} per book per day.</p>
+{% endblock %}

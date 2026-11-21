@@ -1,0 +1,41 @@
+{% macro icon(name) %}<svg class="ic" aria-hidden="true"><use href="#i-{{ name }}"/></svg>{% endmacro %}
+
+{% macro badge(status) %}<span class="badge b-{{ status|lower }}">{{ status }}</span>{% endmacro %}
+
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro post_button(url, label, cls='btn sm', confirm='') %}
+<form class="inline" method="post" action="{{ url }}" {% if confirm %}onsubmit="return confirm('{{ confirm }}')"{% endif %}>
+  {{ csrf() }}<button type="submit" class="{{ cls }}">{{ label }}</button>
+</form>
+{% endmacro %}
+
+{% macro kpi(label, value, ic, tone='blue', sub='', href='') %}
+<{{ 'a' if href else 'div' }} class="kpi {{ tone }}"{% if href %} href="{{ href }}"{% endif %}>
+  <span class="kpi-ic">{{ icon(ic) }}</span><span class="lbl">{{ label }}</span><b class="val">{{ value }}</b>{% if sub %}<span class="sub">{{ sub }}</span>{% endif %}
+</{{ 'a' if href else 'div' }}>
+{% endmacro %}
+
+{% macro seg(parts) %}
+<div class="seg" role="img" aria-label="{% for l, v, t in parts %}{{ v }} {{ l }}{{ ', ' if not loop.last }}{% endfor %}">{% for l, v, t in parts if v %}<i class="t-{{ t }}" style="flex:{{ v }}"></i>{% endfor %}</div>
+<ul class="legend">{% for l, v, t in parts %}<li><i class="dot t-{{ t }}"></i><b>{{ v }}</b> {{ l }}</li>{% endfor %}</ul>
+{% endmacro %}
+
+{% macro slip(l) %}
+<article class="slip {% if l.is_overdue %}late{% elif l.days_left <= 3 %}soon{% endif %}">
+  <div class="slip-main">
+    <h3>{{ l.books.title }}</h3>
+    <p class="muted small">{{ l.books.author }}{% if l.quantity > 1 %}, {{ l.quantity }} copies{% endif %}</p>
+    <p class="small">Borrowed {{ l.borrowed_date }}<br>Due <strong>{{ l.due_date }}</strong></p>
+    {% if l.is_overdue %}<p class="small" style="color:var(--late)">Late fine so far: {{ currency }}{{ '%.2f'|format(l.fine) }}</p>{% endif %}
+    <a class="btn ghost sm" href="{{ url_for('loan_qr', loan_id=l.id) }}">Show QR code</a>
+  </div>
+  <div class="slip-stamp">
+    {% if l.is_overdue %}<b>{{ l.late_days }}</b><span>{{ 'day' if l.late_days == 1 else 'days' }} late</span>
+    {% elif l.days_left == 0 %}<b>Today</b><span>return by</span>
+    {% else %}<b>{{ l.days_left }}</b><span>{{ 'day' if l.days_left == 1 else 'days' }} left</span>{% endif %}
+  </div>
+</article>
+{% endmacro %}
+
+{% macro specs(text) %}{% set parts = (text or '').replace('\n', '|').replace(';', '|').split('|') %}<ul class="specs">{% for p in parts if p.strip() %}<li>{{ p.strip() }}</li>{% endfor %}</ul>{% endmacro %}

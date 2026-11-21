@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Equipment loan QR{% endblock %}
+{% block content %}
+<div class="qr-box"><h1>Equipment loan QR</h1><p class="muted">{{ loan.equipment.brand }} {{ loan.equipment.model }} · {{ loan.equipment.asset_tag }}</p><img src="{{ qr }}" alt="Equipment loan QR code"><p><strong>{{ token }}</strong></p><p class="small muted">Borrower: {{ loan.users.full_name }} ({{ loan.users.school_id }})</p><p class="small muted">Due date: {{ loan.due_date }}</p><button class="btn no-print" onclick="window.print()" type="button">Print QR</button></div>
+{% endblock %}

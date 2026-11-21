@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Reserve {{ book.title }}{% endblock %}
+{% block content %}
+<div class="panel narrow">
+  <h1>Reserve a book</h1>
+  <h3>{{ book.title }}</h3>
+  <p class="muted small">{{ book.author }}. {{ book.available_copies }} available.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field"><label for="pickup_date">Pickup date</label>
+      <input id="pickup_date" name="pickup_date" type="date" min="{{ today }}" max="{{ max_pickup }}" value="{{ today }}" required>
+      <div class="hint">Choose a day within the next 14 days.</div></div>
+    <div class="field"><label for="quantity">Copies</label>
+      <input id="quantity" name="quantity" type="number" min="1" max="{{ book.available_copies }}" value="1" required></div>
+    <p class="small muted">A librarian reviews your request. When you collect the book, it is due {{ borrow_days }} days later.</p>
+    <button class="btn" type="submit">Submit reservation</button>
+    <a class="btn ghost" href="{{ url_for('books') }}">Cancel</a>
+  </form>
+</div>
+{% endblock %}

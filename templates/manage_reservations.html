@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, post_button %}
+{% block title %}Reservations and loans{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Reservations and loans</h1></div>
+<h2 style="margin-top:.5rem">Open reservations</h2>
+{% if items %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Member</th><th>Book</th><th>Copies</th><th>Pickup</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for r in items %}
+    <tr><td>{{ r.users.full_name }}<br><span class="small muted">{{ r.users.school_id }}</span></td><td>{{ r.books.title }}</td><td>{{ r.quantity }}</td>
+      <td>{{ r.pickup_date }}{% if r.pickup_date == today %} <span class="badge b-approved">Today</span>{% endif %}</td><td>{{ badge(r.status) }}</td>
+      <td class="actions">
+        {% if r.status == 'Pending' %}
+          {{ post_button(url_for('reservation_action', rid=r.id, action='approve'), 'Approve') }}
+          {{ post_button(url_for('reservation_action', rid=r.id, action='reject'), 'Reject', 'btn danger sm') }}
+        {% else %}{{ post_button(url_for('issue_book', rid=r.id), 'Issue book') }}{% endif %}
+      </td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<div class="empty">No open reservations.</div>{% endif %}
+
+<h2>Borrowed books</h2>
+{% if active %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Member</th><th>Book</th><th>Copies</th><th>Due</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for l in active %}
+    <tr><td>{{ l.users.full_name }}<br><span class="small muted">{{ l.users.school_id }}</span></td><td>{{ l.books.title }}</td><td>{{ l.quantity }}</td><td>{{ l.due_date }}</td>
+      <td>{% if l.is_overdue %}<span class="badge b-overdue">{{ l.late_days }} days late, {{ currency }}{{ '%.2f'|format(l.fine) }}</span>
+          {% elif l.days_left <= 3 %}<span class="badge b-approved">Due in {{ l.days_left }} days</span>
+          {% else %}{{ badge('Borrowed') }}{% endif %}</td>
+      <td class="actions"><a class="btn ghost sm" href="{{ url_for('loan_qr', loan_id=l.id) }}">QR</a>
+        {{ post_button(url_for('return_book', loan_id=l.id), 'Mark returned', 'btn sm', 'Record this return?') }}</td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<div class="empty">No books are currently borrowed.</div>{% endif %}
+{% endblock %}

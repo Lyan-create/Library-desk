@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Inventory{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Inventory</h1></div>
+<form method="post" class="panel">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <h3>Add a book</h3>
+  <div class="grid-2">
+    <div class="field"><label for="title">Title</label><input id="title" name="title" required></div>
+    <div class="field"><label for="author">Author</label><input id="author" name="author" required></div>
+    <div class="field"><label for="isbn">ISBN (optional)</label><input id="isbn" name="isbn"></div>
+    <div class="field"><label for="category">Category</label><input id="category" name="category" list="cats"></div>
+    <div class="field"><label for="total_copies">Copies</label><input id="total_copies" name="total_copies" type="number" min="1" value="1" required></div>
+    <div class="field"><label for="description">Description</label><input id="description" name="description"></div>
+  </div>
+  <datalist id="cats">{% for c in books|map(attribute='category')|select|unique %}<option value="{{ c }}">{% endfor %}</datalist>
+  <button class="btn" type="submit">Add book</button>
+</form>
+<h2>All books</h2>
+{% if books %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Title</th><th>Category</th><th>ISBN</th><th>On shelf</th><th>Add copies</th></tr></thead>
+  <tbody>{% for b in books %}
+    <tr><td>{{ b.title }}<br><span class="small muted">{{ b.author }}</span></td><td>{{ b.category or '' }}</td><td class="small">{{ b.isbn or '' }}</td>
+      <td>{{ b.available_copies }} of {{ b.total_copies }}</td>
+      <td><form class="inline row" method="post" action="{{ url_for('add_copies', book_id=b.id) }}" style="flex-wrap:nowrap">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input name="copies" type="number" min="1" value="1" aria-label="Copies to add to {{ b.title }}" style="width:70px">
+        <button class="btn ghost sm" type="submit">Add</button></form></td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<div class="empty">The catalogue is empty. Add your first book above.</div>{% endif %}
+{% endblock %}

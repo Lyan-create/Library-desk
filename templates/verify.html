@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, post_button %}
+{% block title %}Verify QR{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Verify a loan code</h1></div>
+<form method="get" class="row panel" style="margin-bottom:1.25rem">
+  <div class="field" style="flex:2"><label for="token">Code printed under the QR</label>
+    <input id="token" name="token" value="{{ token }}" placeholder="LIBRARY-LOAN-12" autofocus></div>
+  <button class="btn" type="submit">Look up</button>
+</form>
+<p class="small muted">Tip: a USB or phone QR scanner can type the code into this box for you.</p>
+{% if loan %}
+<div class="panel">
+  <h3>{{ loan.books.title }} {{ badge('Overdue' if loan.is_overdue else loan.status) }}</h3>
+  <p class="muted">{{ loan.books.author }}</p>
+  <p>{{ loan.users.full_name }} ({{ loan.users.role }}), ID {{ loan.users.school_id }}<br>
+     Copies: {{ loan.quantity }}<br>Borrowed {{ loan.borrowed_date }}, due {{ loan.due_date }}{% if loan.returned_date %}, returned {{ loan.returned_date }}{% endif %}
+     {% if loan.fine %}<br><strong style="color:var(--late)">Late fine: {{ currency }}{{ '%.2f'|format(loan.fine) }}</strong>{% endif %}</p>
+  {% if loan.status == 'Borrowed' %}{{ post_button(url_for('return_book', loan_id=loan.id), 'Mark returned', 'btn', 'Record this return?') }}{% endif %}
+</div>
+{% endif %}
+{% endblock %}

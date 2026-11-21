@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge, icon, specs %}
+{% block title %}Laptops & equipment{% endblock %}
+{% block content %}
+{% set n_avail = items|selectattr('status', 'equalto', 'Available')|list|length %}
+<div class="page-head"><div><h1>Laptops & equipment</h1><p class="muted">Browse library devices, check the details, and request the one you need.</p></div>
+  {% if session.role in member_roles %}<div class="head-actions"><a class="btn ghost" href="{{ url_for('equipment_history') }}">{{ icon('history') }}My requests</a></div>{% endif %}</div>
+
+<div class="how">
+  <div><span>1</span><b>Pick a device</b><small>Check the specs below</small></div>
+  <div><span>2</span><b>Send a request</b><small>Choose pickup and return dates (max 14 days)</small></div>
+  <div><span>3</span><b>Wait for approval</b><small>You get a notification</small></div>
+  <div><span>4</span><b>Pick it up</b><small>Show your ID at the library desk</small></div>
+</div>
+
+<form method="get" class="panel row" style="margin:1.25rem 0">
+  <div class="field" style="flex:2"><label for="q">Search equipment</label><input id="q" name="q" value="{{ q }}" placeholder="Brand, model or asset tag, e.g. Lenovo"></div>
+  <div class="field"><label for="type">Equipment type</label><select id="type" name="type"><option value="">All types</option>{% for t in types %}<option value="{{ t }}" {% if kind==t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+  <button class="btn" type="submit">Search</button>
+  {% if q or kind %}<a class="btn ghost" href="{{ url_for('equipment_catalog') }}">Clear</a>{% endif %}
+</form>
+
+{% if items %}
+<p class="muted small"><strong>{{ n_avail }}</strong> available of {{ items|length }} devices shown</p>
+<div class="cards devs">{% for item in items %}
+  <article class="book dev {{ 'off' if item.status != 'Available' }}">
+    <div class="dev-top"><span class="dev-ic">{{ icon('laptop') }}</span><div><span class="cat">{{ item.equipment_type }}</span><h3>{{ item.brand }} {{ item.model }}</h3><span class="muted small">Asset tag {{ item.asset_tag }}</span></div></div>
+    <div class="grow">{% if item.specifications %}{{ specs(item.specifications) }}{% else %}<p class="muted small">Details not listed yet. Ask the library desk.</p>{% endif %}</div>
+    <div class="dev-foot"><span>{{ badge(item.status) }}</span><span class="muted small">Condition: {{ item.condition }}</span></div>
+    {% if item.status == 'Available' and session.role in member_roles %}<a class="btn" href="{{ url_for('reserve_equipment', eid=item.id) }}">Request to borrow</a>
+    {% elif item.status != 'Available' %}<span class="btn ghost" aria-disabled="true">Not available right now</span>{% endif %}
+  </article>{% endfor %}</div>
+{% else %}<div class="empty">{% if q or kind %}No equipment matches your search.{% else %}No devices have been added yet. Ask the library staff to register equipment.{% endif %}</div>{% endif %}
+{% endblock %}

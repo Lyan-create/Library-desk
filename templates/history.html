@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import badge %}
+{% block title %}History{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Borrowing history</h1>
+  {% if total_fines %}<span class="badge b-overdue">Total late fines: {{ currency }}{{ '%.2f'|format(total_fines) }}</span>{% endif %}</div>
+<h2 style="margin-top:.5rem">Loans</h2>
+{% if loans %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Book</th><th>Copies</th><th>Borrowed</th><th>Due</th><th>Returned</th><th>Status</th><th>Fine</th></tr></thead>
+  <tbody>{% for l in loans %}
+    <tr><td>{{ l.books.title }}<br><span class="small muted">{{ l.books.author }}</span></td><td>{{ l.quantity }}</td>
+      <td>{{ l.borrowed_date }}</td><td>{{ l.due_date }}</td><td>{{ l.returned_date or 'Not yet' }}</td>
+      <td>{{ badge('Overdue' if l.is_overdue else l.status) }}</td>
+      <td>{% if l.fine %}{{ currency }}{{ '%.2f'|format(l.fine) }}{% else %}None{% endif %}</td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<div class="empty">You have not borrowed any books yet.</div>{% endif %}
+<h2>Reservations</h2>
+{% if reservations %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Book</th><th>Copies</th><th>Pickup date</th><th>Requested</th><th>Status</th></tr></thead>
+  <tbody>{% for r in reservations %}
+    <tr><td>{{ r.books.title }}</td><td>{{ r.quantity }}</td><td>{{ r.pickup_date }}</td><td>{{ r.created_at[:10] }}</td><td>{{ badge(r.status) }}</td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<div class="empty">No reservations yet.</div>{% endif %}
+{% endblock %}

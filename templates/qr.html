@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Loan QR code{% endblock %}
+{% block content %}
+<div class="panel qr-box">
+  <h1>Loan code</h1>
+  <img src="{{ qr }}" alt="QR code for {{ token }}">
+  <p><code>{{ token }}</code></p>
+  <h3>{{ loan.books.title }}</h3>
+  <p class="muted small">{{ loan.users.full_name }}, ID {{ loan.users.school_id }}<br>Borrowed {{ loan.borrowed_date }}, due <strong>{{ loan.due_date }}</strong></p>
+  <p class="small muted">Show this code to the librarian when you return the book.</p>
+  <div class="no-print">
+    <button class="btn" onclick="window.print()">Print</button>
+    <a class="btn ghost" href="{{ url_for('dashboard') }}">Back</a>
+  </div>
+</div>
+{% endblock %}
