@@ -44,3 +44,11 @@ LIBRARY DESK REDESIGN + LAPTOP/EQUIPMENT MODULE
 9. Students/Faculty: use Laptops & equipment to browse and request a device; Equipment history shows request and loan status.
 
 The redesign updates the shared layout and stylesheet so the visual style is consistent across all existing pages.
+
+
+RENDER ERROR-HANDLING PATCH
+- This version keeps the error page working even if Render cannot locate templates/error.html.
+- After copying the files, commit and push the changes to the GitHub branch connected to Render.
+- In Render, confirm the Start Command is: gunicorn app:app --workers 2 --bind 0.0.0.0:$PORT
+- Confirm SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set in Render Environment.
+- After deployment, inspect the newest Application Logs. If a 500 remains, use the FIRST traceback above the TemplateNotFound message: it identifies the original route/database error.

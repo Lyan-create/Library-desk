@@ -142,9 +142,28 @@ def inject_globals():
 @app.errorhandler(404)
 @app.errorhandler(500)
 def http_error(e):
-    msgs = {400: "That request could not be verified. Go back, refresh the page, and try again.",
-            403: "You do not have access to this page.", 404: "We could not find that page.", 500: "Something went wrong on our side. Please go back and try again, or tell the library staff."}
-    return render_template("error.html", code=e.code, message=msgs.get(e.code, "Something went wrong.")), e.code
+    msgs = {
+        400: "That request could not be verified. Go back, refresh the page, and try again.",
+        403: "You do not have access to this page.",
+        404: "We could not find that page.",
+        500: "Something went wrong on our side. Please go back and try again, or tell the library staff.",
+    }
+    code = getattr(e, "code", 500) or 500
+    message = msgs.get(code, "Something went wrong.")
+
+    # Prefer the styled template, but keep error handling working if a deployment
+    # is missing error.html or its template directory is misconfigured.
+    try:
+        return render_template("error.html", code=code, message=message), code
+    except Exception:
+        app.logger.exception("Could not render templates/error.html")
+        from markupsafe import escape
+        page = f"""<!doctype html>
+<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">
+<title>Library Desk - Error {escape(code)}</title>
+<style>body{{font-family:Arial,sans-serif;background:#f4f5f7;color:#222;display:grid;place-items:center;min-height:90vh;margin:0}}main{{background:white;padding:32px;border-radius:14px;max-width:520px;box-shadow:0 8px 30px #0001}}a{{color:#315b45}}</style></head>
+<body><main><h1>Error {escape(code)}</h1><p>{escape(message)}</p><p><a href=\"/\">Return to Library Desk</a></p></main></body></html>"""
+        return page, code, {"Content-Type": "text/html; charset=utf-8"}
 
 
 # ---------- auth ----------
