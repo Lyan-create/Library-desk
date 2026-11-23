@@ -11,7 +11,7 @@
       <input id="pickup_date" name="pickup_date" type="date" min="{{ today }}" max="{{ max_pickup }}" value="{{ today }}" required>
       <div class="hint">Choose a day within the next 14 days.</div></div>
     <div class="field"><label for="quantity">Copies</label>
-      <input id="quantity" name="quantity" type="number" min="1" max="{{ book.available_copies }}" value="1" required></div>
+      <input id="quantity" name="quantity" type="number" min="1" step="1" max="{{ book.available_copies }}" value="1" required></div>
     <p class="small muted">A librarian reviews your request. When you collect the book, it is due {{ borrow_days }} days later.</p>
     <button class="btn" type="submit">Submit reservation</button>
     <a class="btn ghost" href="{{ url_for('books') }}">Cancel</a>

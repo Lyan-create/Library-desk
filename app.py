@@ -1,5 +1,6 @@
-import os, io, base64, hmac, secrets
-from datetime import date, timedelta
+import os, io, base64, hmac, secrets, hashlib, smtplib, re
+from email.message import EmailMessage
+from datetime import date, timedelta, datetime, timezone
 from functools import wraps
 import qrcode
 from dotenv import load_dotenv
@@ -9,11 +10,14 @@ from supabase import create_client
 
 load_dotenv()
 app = Flask(__name__)
-app.secret_key = os.getenv("FLASK_SECRET_KEY", "change-this-secret")
+app.secret_key = os.getenv("FLASK_SECRET_KEY")
+if not app.secret_key or len(app.secret_key) < 32 or app.secret_key.startswith("CHANGE-ME"):
+    raise RuntimeError("Set FLASK_SECRET_KEY to a random secret of at least 32 characters in .env and Render Environment.")
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "0") == "1",  # set COOKIE_SECURE=1 when using HTTPS
+    SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "1" if os.getenv("RENDER") else "0") == "1",
+    PERMANENT_SESSION_LIFETIME=timedelta(days=30),
 )
 URL, KEY = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SERVICE_ROLE_KEY")
 if not URL or not KEY:
@@ -38,10 +42,46 @@ def get_many(table, columns="*", order="id", desc=False):
     return db.table(table).select(columns).order(order, desc=desc).execute().data or []
 
 def to_int(value, default=0):
+    """Legacy tolerant conversion; use strict_int for user-submitted values."""
     try:
         return int(value)
     except (TypeError, ValueError):
         return default
+
+
+def strict_int(value, minimum=1, maximum=None):
+    """Return an integer only for a plain whole-number input in the allowed range."""
+    raw = str(value or "").strip()
+    if not re.fullmatch(r"[0-9]+", raw):
+        return None
+    number = int(raw)
+    if number < minimum or (maximum is not None and number > maximum):
+        return None
+    return number
+
+
+def valid_email(value):
+    value = (value or "").strip()
+    return len(value) <= 254 and bool(re.fullmatch(
+        r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+",
+        value
+    ))
+
+
+def valid_date(value):
+    """Strict YYYY-MM-DD validation; returns a date or None."""
+    try:
+        parsed = date.fromisoformat(str(value or ""))
+        return parsed if parsed.isoformat() == value else None
+    except (TypeError, ValueError):
+        return None
+
+
+def clean_text(value, maximum=120):
+    value = (value or "").strip()
+    if not value or len(value) > maximum or any(ord(ch) < 32 for ch in value):
+        return None
+    return value
 
 
 
@@ -74,10 +114,43 @@ def require_role(*roles):
 
 
 
+def send_email(to_email, subject, body):
+    """Send mail through the one configured Library Desk sender account."""
+    host = os.getenv("MAIL_SERVER", "smtp.gmail.com")
+    port = int(os.getenv("MAIL_PORT", "587"))
+    username = os.getenv("MAIL_USERNAME", "")
+    password = os.getenv("MAIL_PASSWORD", "")
+    sender = os.getenv("MAIL_DEFAULT_SENDER", username)
+    if not (username and password and sender and to_email):
+        app.logger.warning("Email not sent: configure MAIL_USERNAME, MAIL_PASSWORD and MAIL_DEFAULT_SENDER.")
+        return False
+    msg = EmailMessage()
+    msg["Subject"], msg["From"], msg["To"] = subject, sender, to_email
+    msg.set_content(body)
+    try:
+        with smtplib.SMTP(host, port, timeout=20) as smtp:
+            smtp.starttls()
+            smtp.login(username, password)
+            smtp.send_message(msg)
+        return True
+    except Exception:
+        app.logger.exception("Library Desk email delivery failed")
+        return False
+
+def email_user(uid, subject, message):
+    try:
+        rows = db.table("users").select("email,full_name").eq("id", uid).limit(1).execute().data or []
+        if rows and rows[0].get("email"):
+            send_email(rows[0]["email"], subject, f"Hello {rows[0].get('full_name') or 'Library Desk user'},\\n\\n{message}\\n\\nLibrary Desk")
+    except Exception:
+        app.logger.exception("Could not look up recipient email")
+
 def notify(uid, title, message):
     db.table("notifications").insert({
         "user_id": uid, "title": title, "message": message, "is_read": False
     }).execute()
+    # Existing notification events now also reach the account's registered email.
+    email_user(uid, title, message)
 
 def qr_image(text):
     image = qrcode.make(text)
@@ -178,18 +251,21 @@ def register():
         name, school_id = f.get("full_name", "").strip(), f.get("school_id", "").strip()
         username, email = f.get("username", "").strip(), f.get("email", "").strip().lower()
         password, role = f.get("password", ""), f.get("role", "")
-        if not all([name, school_id, username, email, password]) or role not in MEMBERS or "@" not in email:
-            flash("Complete all fields with a valid email and role.", "danger")
-        elif len(password) < 8:
-            flash("Password must be at least 8 characters.", "danger")
+        if (not all([name, school_id, username, email, password]) or role not in MEMBERS
+                or not valid_email(email) or not clean_text(name, 120)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", username)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{1,29}", school_id)):
+            flash("Check your details. Use a valid email, school ID, and username (3–30 letters, numbers, dots, underscores, or hyphens).", "danger")
+        elif len(password) < 8 or len(password) > 128:
+            flash("Password must be between 8 and 128 characters.", "danger")
         elif password != f.get("confirm", ""):
             flash("Passwords do not match.", "danger")
         else:
             try:
                 department = f.get("department", "").strip()
                 course_year = f.get("course_year", "").strip()
-                if not department or not course_year:
-                    raise ValueError("Department and course/year are required.")
+                if not clean_text(department, 100) or not clean_text(course_year, 100):
+                    raise ValueError("Department and course/year are required and must be 100 characters or fewer.")
                 db.table("users").insert({
                     "full_name": name, "school_id": school_id, "username": username,
                     "email": email, "password_hash": generate_password_hash(password),
@@ -206,15 +282,20 @@ def register():
 def login():
     if request.method == "POST":
         identity = request.form.get("identity", "").strip()
+        submitted_password = request.form.get("password", "")
+        if not identity or len(identity) > 254 or not submitted_password or len(submitted_password) > 128:
+            flash("Enter a valid username/email and password.", "danger")
+            return render_template("login.html")
         found = db.table("users").select("*").eq("username", identity).limit(1).execute().data or []
         if not found:
             found = db.table("users").select("*").eq("email", identity.lower()).limit(1).execute().data or []
 
         user = found[0] if found else None
         if user and user.get("is_active", True) and check_password_hash(
-            user["password_hash"], request.form.get("password", "")
+            user["password_hash"], submitted_password
         ):
             session.clear()
+            session.permanent = bool(request.form.get("remember_me"))
             session.update(
                 user_id=user["id"],
                 username=user["username"],
@@ -228,6 +309,96 @@ def login():
         flash("Incorrect username/email or password, or the account is inactive.", "danger")
 
     return render_template("login.html")
+
+@app.route("/forgot-password", methods=["GET", "POST"])
+def forgot_password():
+    if request.method == "POST":
+        email = request.form.get("email", "").strip().lower()
+        # Always show the same response to avoid revealing whether an account exists.
+        rows = db.table("users").select("id,email,full_name").eq("email", email).limit(1).execute().data or []
+        if rows:
+            raw_token = secrets.token_urlsafe(32)
+            token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+            expires = datetime.now(timezone.utc) + timedelta(minutes=30)
+            db.table("password_reset_tokens").insert({
+                "user_id": rows[0]["id"], "token_hash": token_hash,
+                "expires_at": expires.isoformat(), "used_at": None
+            }).execute()
+            reset_link = url_for("reset_password", token=raw_token, _external=True)
+            send_email(email, "Reset your Library Desk password",
+                       f"Hello {rows[0].get('full_name') or 'user'},\\n\\nUse this one-time link within 30 minutes to reset your password:\\n{reset_link}\\n\\nIf you did not request this, ignore this email.")
+        flash("If that email is registered, a password reset link has been sent. Please check your inbox.", "success")
+        return redirect(url_for("login"))
+    return render_template("forgot_password.html")
+
+@app.route("/reset-password/<token>", methods=["GET", "POST"])
+def reset_password(token):
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    rows = db.table("password_reset_tokens").select("*").eq("token_hash", token_hash).is_("used_at", "null").limit(1).execute().data or []
+    valid = None
+    if rows:
+        candidate = rows[0]
+        try:
+            expiry = datetime.fromisoformat(candidate["expires_at"].replace("Z", "+00:00"))
+            if expiry > datetime.now(timezone.utc):
+                valid = candidate
+        except (ValueError, TypeError, KeyError):
+            valid = None
+    if not valid:
+        flash("This reset link is invalid or expired. Please request a new one.", "danger")
+        return redirect(url_for("forgot_password"))
+    if request.method == "POST":
+        password = request.form.get("password", "")
+        confirm = request.form.get("confirm", "")
+        if len(password) < 10:
+            flash("Use a password with at least 10 characters.", "danger")
+        elif password != confirm:
+            flash("The passwords do not match.", "danger")
+        else:
+            db.table("users").update({"password_hash": generate_password_hash(password)}).eq("id", valid["user_id"]).execute()
+            db.table("password_reset_tokens").update({"used_at": datetime.now(timezone.utc).isoformat()}).eq("id", valid["id"]).execute()
+            flash("Your password has been reset. Please log in with your new password.", "success")
+            return redirect(url_for("login"))
+    return render_template("reset_password.html")
+
+@app.route("/scheduled-reminders", methods=["POST"])
+def scheduled_reminders():
+    """Call daily from an external scheduler using Authorization: Bearer CRON_SECRET."""
+    secret = os.getenv("CRON_SECRET", "")
+    auth = request.headers.get("Authorization", "")
+    if not secret or not hmac.compare_digest(auth, "Bearer " + secret):
+        abort(403)
+    today = date.today()
+    sent = 0
+    # Book loans
+    books = db.table("loans").select("id,user_id,due_date,status,books(title)").eq("status", "Borrowed").execute().data or []
+    for loan in books:
+        due = date.fromisoformat(loan["due_date"])
+        days = (due - today).days
+        if days == REMIND_DAYS:
+            title, msg = "Book return reminder", f"Your book '{(loan.get('books') or {}).get('title','book')}' is due on {due.isoformat()} (in 3 days)."
+        elif days < 0:
+            title, msg = "Book overdue", f"Your book '{(loan.get('books') or {}).get('title','book')}' was due on {due.isoformat()}. Please return it as soon as possible."
+        else:
+            continue
+        exists = db.table("notifications").select("id").eq("user_id",loan["user_id"]).eq("message",msg).limit(1).execute().data or []
+        if not exists:
+            notify(loan["user_id"], title, msg); sent += 1
+    # Equipment loans
+    equipment = db.table("equipment_loans").select("id,user_id,due_date,status,equipment(asset_tag,equipment_type)").eq("status", "Borrowed").execute().data or []
+    for loan in equipment:
+        due = date.fromisoformat(loan["due_date"]); days = (due - today).days
+        item = loan.get("equipment") or {}; label = item.get("asset_tag") or item.get("equipment_type") or "equipment"
+        if days == REMIND_DAYS:
+            title, msg = "Equipment return reminder", f"Your {label} is due on {due.isoformat()} (in 3 days)."
+        elif days < 0:
+            title, msg = "Equipment overdue", f"Your {label} was due on {due.isoformat()}. Please return it as soon as possible."
+        else:
+            continue
+        exists = db.table("notifications").select("id").eq("user_id",loan["user_id"]).eq("message",msg).limit(1).execute().data or []
+        if not exists:
+            notify(loan["user_id"], title, msg); sent += 1
+    return {"ok": True, "notifications_sent": sent}
 
 @app.route("/logout", methods=["POST"])
 @require_login
@@ -312,8 +483,10 @@ def reserve(book_id):
         return redirect(url_for("books"))
 
     if request.method == "POST":
-        pickup = request.form.get("pickup_date", "")
-        qty = to_int(request.form.get("quantity"), 1)
+        pickup_raw = request.form.get("pickup_date", "")
+        pickup_date = valid_date(pickup_raw)
+        pickup = pickup_date.isoformat() if pickup_date else ""
+        qty = strict_int(request.form.get("quantity"), 1, min(book.get("available_copies", 0), 1000))
         uid = session["user_id"]
 
         dup = db.table("reservations").select("id").eq(
@@ -322,11 +495,10 @@ def reserve(book_id):
             "status", ["Pending", "Approved"]
         ).limit(1).execute().data
 
-        if not (date.today().isoformat() <= pickup <=
-                (date.today() + timedelta(days=14)).isoformat()):
+        if not pickup_date or not (date.today() <= pickup_date <= date.today() + timedelta(days=14)):
             flash("Choose a pickup date within the next 14 days.", "danger")
 
-        elif qty < 1 or qty > book["available_copies"]:
+        elif qty is None:
             flash("Choose a valid quantity.", "danger")
 
         elif dup:
@@ -396,18 +568,20 @@ def notifications():
 def manage_books():
     if request.method == "POST":
         f = request.form
-        total = to_int(f.get("total_copies"), 1)
+        total = strict_int(f.get("total_copies"), 1, 10000)
+        title = clean_text(f.get("title"), 200)
+        author = clean_text(f.get("author"), 150)
 
-        if total < 1 or not f.get("title", "").strip() or not f.get("author", "").strip():
+        if total is None or not title or not author:
             flash("Title, author, and at least 1 copy are required.", "danger")
         else:
             try:
                 db.table("books").insert({
                     "isbn": f.get("isbn", "").strip() or None,
-                    "title": f.get("title", "").strip(),
-                    "author": f.get("author", "").strip(),
-                    "category": f.get("category", "").strip(),
-                    "description": f.get("description", "").strip(),
+                    "title": title,
+                    "author": author,
+                    "category": (f.get("category", "").strip()[:100]),
+                    "description": (f.get("description", "").strip()[:2000]),
                     "total_copies": total,
                     "available_copies": total
                 }).execute()
@@ -425,9 +599,9 @@ def manage_books():
 @require_login
 @require_role(*STAFF)
 def add_copies(book_id):
-    b, n = get_one("books", book_id), to_int(request.form.get("copies"), 0)
-    if not b or n < 1:
-        flash("Enter a number of copies greater than 0.", "danger")
+    b, n = get_one("books", book_id), strict_int(request.form.get("copies"), 1, 10000)
+    if not b or n is None or b.get("total_copies", 0) + n > 10000:
+        flash("Enter a whole number of copies greater than 0. Total copies cannot exceed 10,000.", "danger")
     else:
         db.table("books").update({"total_copies": b["total_copies"] + n,
                                   "available_copies": b["available_copies"] + n}).eq("id", book_id).execute()
@@ -576,13 +750,19 @@ def loan_qr(loan_id):
 def manage_users():
     if request.method == "POST":
         f = request.form
-        if len(f.get("password", "")) < 8 or f.get("role") not in STAFF or not f.get("username", "").strip():
-            flash("Use a username, a password of at least 8 characters, and a valid staff role.", "danger")
+        staff_name = clean_text(f.get("full_name"), 120)
+        staff_username = f.get("username", "").strip()
+        staff_email = f.get("email", "").strip().lower()
+        if (len(f.get("password", "")) < 8 or len(f.get("password", "")) > 128
+                or f.get("role") not in STAFF
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", staff_username)
+                or not staff_name or not valid_email(staff_email)):
+            flash("Enter a valid name, email, username, staff role, and password of 8–128 characters.", "danger")
         else:
             try:
                 db.table("users").insert({
-                    "full_name": f.get("full_name", "").strip(), "username": f.get("username", "").strip(),
-                    "email": f.get("email", "").strip().lower(), "school_id": "STAFF",
+                    "full_name": staff_name, "username": staff_username,
+                    "email": staff_email, "school_id": "STAFF",
                     "password_hash": generate_password_hash(f["password"]),
                     "role": f["role"], "is_active": True
                 }).execute()
@@ -635,20 +815,15 @@ def reserve_equipment(eid):
         return redirect(url_for("equipment_catalog"))
 
     if request.method == "POST":
-        pickup = request.form.get("pickup_date", "")
-        due = request.form.get("requested_return_date", "")
-        today = date.today().isoformat()
-        max_day = (date.today() + timedelta(days=14)).isoformat()
-
-        valid_dates = False
-        try:
-            valid_dates = (
-                today <= pickup <= max_day
-                and pickup <= due
-                and date.fromisoformat(due) <= date.fromisoformat(pickup) + timedelta(days=14)
-            )
-        except ValueError:
-            valid_dates = False
+        pickup = valid_date(request.form.get("pickup_date", ""))
+        due = valid_date(request.form.get("requested_return_date", ""))
+        valid_dates = bool(
+            pickup and due
+            and date.today() <= pickup <= date.today() + timedelta(days=14)
+            and pickup <= due <= pickup + timedelta(days=14)
+        )
+        if valid_dates:
+            pickup, due = pickup.isoformat(), due.isoformat()
 
         if not valid_dates:
             flash("Choose a pickup date within 14 days and a return date within 14 days after pickup.", "danger")
@@ -719,8 +894,11 @@ def manage_equipment():
         f = request.form
         asset = f.get("asset_tag", "").strip().upper()
         kind, brand, model = (f.get(k, "").strip() for k in ("equipment_type", "brand", "model"))
-        if not all((asset, kind, brand, model)):
-            flash("Asset tag, equipment type, brand, and model are required.", "danger")
+        condition = f.get("condition", "Good")
+        if (not all((asset, kind, brand, model)) or len(asset) > 50 or len(kind) > 80
+                or len(brand) > 100 or len(model) > 100
+                or condition not in ("New", "Good", "Fair", "Needs Repair")):
+            flash("Enter valid equipment details and select an allowed condition.", "danger")
         else:
 
             try:
@@ -731,7 +909,7 @@ def manage_equipment():
                     "model": model,
                     "serial_number": f.get("serial_number", "").strip() or None,
                     "specifications": f.get("specifications", "").strip() or None,
-                    "condition": f.get("condition", "Good"),
+                    "condition": condition,
                     "status": "Available"
                 }).execute()
 
@@ -824,7 +1002,8 @@ def return_equipment(loan_id):
     loan = get_one("equipment_loans", loan_id)
     condition = request.form.get("condition_in", "Good")
     if condition not in ("New", "Good", "Fair", "Needs Repair"):
-        condition = "Needs Repair"
+        flash("Select a valid equipment condition.", "danger")
+        return redirect(url_for("manage_equipment_requests"))
     if not loan or loan.get("status") != "Borrowed":
         flash("Equipment loan is not active.", "warning")
     else:

@@ -12,10 +12,14 @@
     <p class="muted small">Good to see you again. Enter your account details below.</p>
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field"><label for="identity">Username or email</label><input id="identity" name="identity" autocomplete="username" required autofocus placeholder="Enter your username or email"></div>
+      <div class="field"><label for="identity">Username or email</label><input id="identity" name="identity" maxlength="254" autocomplete="username" required autofocus placeholder="Enter your username or email"></div>
       <div class="field">
         <label for="password">Password</label>
-        <div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password"><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div>
+        <div class="password-wrap"><input id="password" name="password" maxlength="128" type="password" autocomplete="current-password" required placeholder="Enter your password"><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div>
+      </div>
+      <div class="row-between small" style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0 16px">
+        <label class="check-label"><input type="checkbox" name="remember_me" value="1"> Keep me signed in on this device for 30 days</label>
+        <a href="{{ url_for('forgot_password') }}">Forgot password?</a>
       </div>
       <button class="btn auth-submit" type="submit">Log in to Library Desk</button>
     </form>

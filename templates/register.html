@@ -12,22 +12,22 @@
     <p class="muted small">A few details help us connect your library activity to the right profile.</p>
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" autocomplete="name" required value="{{ request.form.full_name }}" placeholder="First name and surname"></div>
+      <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" autocomplete="name" maxlength="120" required value="{{ request.form.full_name }}" placeholder="First name and surname"></div>
       <div class="grid-2">
-        <div class="field"><label for="school_id">School ID</label><input id="school_id" name="school_id" required value="{{ request.form.school_id }}" placeholder="Your school ID"></div>
+        <div class="field"><label for="school_id">School ID</label><input id="school_id" name="school_id" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9-]{1,29}" required value="{{ request.form.school_id }}" placeholder="Your school ID"></div>
         <div class="field"><label for="role">I am a</label><select id="role" name="role" required><option value="Student" {{ 'selected' if request.form.role != 'Faculty' }}>Student</option><option value="Faculty" {{ 'selected' if request.form.role == 'Faculty' }}>Faculty</option></select></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="department">Department</label><input id="department" name="department" required value="{{ request.form.department }}" placeholder="e.g. Information Technology"></div>
-        <div class="field"><label for="course_year">Course &amp; Year Level</label><input id="course_year" name="course_year" required value="{{ request.form.course_year }}" placeholder="e.g. BSIT 2nd Year / Faculty"></div>
+        <div class="field"><label for="department">Department</label><input id="department" name="department" maxlength="100" required value="{{ request.form.department }}" placeholder="e.g. Information Technology"></div>
+        <div class="field"><label for="course_year">Course &amp; Year Level</label><input id="course_year" name="course_year" maxlength="100" required value="{{ request.form.course_year }}" placeholder="e.g. BSIT 2nd Year / Faculty"></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" required value="{{ request.form.username }}"></div>
-        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required value="{{ request.form.email }}"></div>
+        <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" required value="{{ request.form.username }}"></div>
+        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" required value="{{ request.form.email }}"></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" minlength="8" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div><div class="hint">At least 8 characters.</div></div>
-        <div class="field"><label for="confirm">Confirm password</label><div class="password-wrap"><input id="confirm" name="confirm" type="password" minlength="8" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="confirm" aria-label="Show confirm password" aria-pressed="false">Show</button></div></div>
+        <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div><div class="hint">At least 8 characters.</div></div>
+        <div class="field"><label for="confirm">Confirm password</label><div class="password-wrap"><input id="confirm" name="confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="confirm" aria-label="Show confirm password" aria-pressed="false">Show</button></div></div>
       </div>
       <button class="btn auth-submit" type="submit">Create my account</button>
     </form>

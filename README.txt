@@ -70,3 +70,20 @@ LATEST WEBSITE IMPROVEMENTS
 - Mobile passwords: Show/Hide controls are touch-friendly on login and registration.
 - Reservation state: book and equipment cards show the current active request and offer Cancel instead of showing another Reserve/Request button.
 - QR: the Verify QR page includes camera scanning, with manual entry still available.
+
+
+PASSWORD RECOVERY + EMAIL NOTIFICATIONS + REMINDERS
+1. Run password_reset_patch.sql in Supabase SQL Editor.
+2. Configure MAIL_SERVER, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD and MAIL_DEFAULT_SENDER in your local .env and Render Environment. For Gmail, use a Google App Password, not your normal Gmail password. Never send credentials in chat or commit them to GitHub.
+3. Configure a long random FLASK_SECRET_KEY and CRON_SECRET in Render Environment. Keep COOKIE_SECURE=1 on HTTPS.
+4. Admin/staff notification events already created by the app (approval, rejection, issue, return, etc.) now also email the user's registered users.email address.
+5. The /scheduled-reminders endpoint sends due-in-3-days and overdue emails for book and equipment loans. Set an external daily scheduler (for example, a Render Cron Job) to POST to https://YOUR-SERVICE.onrender.com/scheduled-reminders with header Authorization: Bearer YOUR_CRON_SECRET. Do not expose CRON_SECRET in frontend code.
+6. Forgot Password sends a single-use reset link that expires after 30 minutes. Reset links are stored as hashes; passwords are stored using Werkzeug password hashing.
+7. Login includes an optional 30-day "Keep me signed in" setting. It uses a secure, HttpOnly, SameSite=Lax session cookie; log out to end the session.
+
+BIOMETRIC / PASSKEY LOGIN
+This ZIP does not yet activate fingerprint/face sign-in. A true biometric-style website login uses WebAuthn passkeys (Windows Hello, Touch ID, Android biometrics, or a device PIN). It requires a separate credential-enrollment flow, credential storage, and browser-side WebAuthn verification over HTTPS. The 30-day keep-signed-in option is not biometric authentication and should not be described as such. Enable passkeys as a separate tested feature before claiming biometric login is available.
+
+
+SECURITY NOTE - VALIDATION UPDATE
+Set FLASK_SECRET_KEY to a unique random value at least 32 characters long in local .env and Render Environment. Never commit .env or share the secret. Render uses Secure session cookies by default; local HTTP development can keep COOKIE_SECURE=0. See VALIDATION_AUDIT.txt for the validation test checklist and limitations.

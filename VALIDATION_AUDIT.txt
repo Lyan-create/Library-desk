@@ -1,0 +1,31 @@
+LIBRARY DESK - INPUT VALIDATION AND SECURITY UPDATE
+
+This update is based on the latest supplied Library Desk package and preserves its email notifications, scheduled reminders, forgot-password flow, and remember-me login option.
+
+Changes applied
+- Book reservation quantity accepts whole numbers only and rejects blank, letters, decimals, zero, negative values, and quantities above available copies.
+- New book copy counts and additional copies accept whole numbers only. Each operation is capped, and total inventory copies cannot exceed 10,000.
+- Pickup and equipment return dates are parsed as real YYYY-MM-DD dates on the server. Browser date limits are not trusted.
+- Equipment return condition values outside the allowed list are rejected rather than silently converted.
+- Registration checks required fields, basic email format, username format/length, school ID format/length, password length, and department/course-year lengths.
+- Staff account creation checks name, email, username, role, and password before saving.
+- Login rejects empty or excessively long credentials before querying the database.
+- Session cookies are HttpOnly and SameSite=Lax; Secure defaults on Render HTTPS.
+- The app now refuses to start with a known placeholder or too-short Flask secret. Set FLASK_SECRET_KEY to a unique random value of at least 32 characters in local .env and Render Environment.
+- Browser forms have matching max lengths/patterns where applicable. These are usability checks only; server-side checks remain authoritative.
+
+Manual test checklist (use a staging copy/test account)
+1. Reserve a book with quantity: abc, 1.5, 0, -1, blank, and a number larger than available copies. Each must be rejected and no reservation should be created.
+2. Reserve a book with quantity 1. It should work when a copy is available and account limits permit it.
+3. Add a book with copies: abc, 1.5, 0, -1, and 10001. Each must be rejected.
+4. Add copies with abc, 1.5, 0, -1, and an amount that would take total copies over 10000. Each must be rejected.
+5. Submit invalid dates such as 2026-02-30, malformed strings, past dates, and dates beyond the allowed range. Each must be rejected.
+6. Request equipment with a return date before pickup or more than 14 days after pickup. It must be rejected.
+7. Submit an invalid equipment condition directly to the server. It must be rejected and must not silently change the item to another condition.
+8. Try malformed email, invalid role, malformed username, too-long fields, and passwords under 8 characters during registration/staff creation. Each must be rejected.
+9. Confirm valid registration, reservation, book creation, equipment request, equipment return, forgot password, email notifications, and reminder workflows still work.
+
+Important limitations
+- No persistent login-attempt/rate-limit mechanism is included. Add a database-backed or managed shared rate limiter before exposing login to heavy public traffic.
+- This update does not implement fingerprint/face login. Website biometrics require Passkeys/WebAuthn and browser/device support.
+- No live Supabase or Render deployment test was possible from this offline project inspection. Apply to a staging copy first and complete the checklist.
