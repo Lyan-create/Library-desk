@@ -1,4 +1,4 @@
-import os, io, base64, hmac, secrets, hashlib, smtplib, re
+import os, io, base64, hmac, secrets, hashlib, smtplib, re, ssl
 from email.message import EmailMessage
 from datetime import date, timedelta, datetime, timezone
 from functools import wraps
@@ -115,33 +115,64 @@ def require_role(*roles):
 
 
 def send_email(to_email, subject, body):
-    """Send mail through the one configured Library Desk sender account."""
-    host = os.getenv("MAIL_SERVER", "smtp.gmail.com")
-    port = int(os.getenv("MAIL_PORT", "587"))
-    username = os.getenv("MAIL_USERNAME", "")
-    password = os.getenv("MAIL_PASSWORD", "")
-    sender = os.getenv("MAIL_DEFAULT_SENDER", username)
-    if not (username and password and sender and to_email):
-        app.logger.warning("Email not sent: configure MAIL_USERNAME, MAIL_PASSWORD and MAIL_DEFAULT_SENDER.")
-        return False
-    msg = EmailMessage()
-    msg["Subject"], msg["From"], msg["To"] = subject, sender, to_email
-    msg.set_content(body)
+    """Send email through the configured Library Desk Gmail sender."""
+    host = (os.getenv("MAIL_SERVER") or "smtp.gmail.com").strip()
     try:
-        with smtplib.SMTP(host, port, timeout=20) as smtp:
-            smtp.starttls()
+        port = int(os.getenv("MAIL_PORT") or "587")
+    except ValueError:
+        app.logger.error("Email configuration error: MAIL_PORT must be 587 for Gmail SMTP.")
+        return False
+
+    username = (os.getenv("MAIL_USERNAME") or "").strip()
+    # Google displays App Passwords in groups separated by spaces; remove those spaces.
+    password = re.sub(r"\s+", "", os.getenv("MAIL_PASSWORD") or "")
+    sender = (os.getenv("MAIL_DEFAULT_SENDER") or username).strip()
+    recipient = (to_email or "").strip()
+
+    missing = [name for name, value in (
+        ("MAIL_USERNAME", username),
+        ("MAIL_PASSWORD", password),
+        ("MAIL_DEFAULT_SENDER", sender),
+        ("recipient email", recipient),
+    ) if not value]
+    if missing:
+        app.logger.error("Email configuration incomplete; missing: %s", ", ".join(missing))
+        return False
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = sender
+    msg["To"] = recipient
+    msg.set_content(body)
+
+    try:
+        # Gmail submission uses STARTTLS on port 587.
+        with smtplib.SMTP(host, port, timeout=30) as smtp:
+            smtp.ehlo()
+            smtp.starttls(context=ssl.create_default_context())
+            smtp.ehlo()
             smtp.login(username, password)
             smtp.send_message(msg)
+        app.logger.info("Library Desk email sent successfully to %s", recipient)
         return True
+    except smtplib.SMTPAuthenticationError:
+        app.logger.exception(
+            "Gmail rejected SMTP authentication. Check MAIL_USERNAME and MAIL_PASSWORD; "
+            "MAIL_PASSWORD must be the Google App Password, not the normal Gmail password."
+        )
+        return False
+    except (smtplib.SMTPException, OSError, TimeoutError):
+        app.logger.exception("Library Desk SMTP delivery failed (host=%s, port=%s)", host, port)
+        return False
     except Exception:
-        app.logger.exception("Library Desk email delivery failed")
+        app.logger.exception("Unexpected error while sending Library Desk email")
         return False
 
 def email_user(uid, subject, message):
     try:
         rows = db.table("users").select("email,full_name").eq("id", uid).limit(1).execute().data or []
         if rows and rows[0].get("email"):
-            send_email(rows[0]["email"], subject, f"Hello {rows[0].get('full_name') or 'Library Desk user'},\\n\\n{message}\\n\\nLibrary Desk")
+            send_email(rows[0]["email"], subject, f"Hello {rows[0].get('full_name') or 'Library Desk user'},\n\n{message}\n\nLibrary Desk")
     except Exception:
         app.logger.exception("Could not look up recipient email")
 
@@ -332,8 +363,8 @@ def forgot_password():
                 sent = send_email(
                     email,
                     "Reset your Library Desk password",
-                    f"Hello {rows[0].get('full_name') or 'user'},\\n\\n"
-                    f"Use this one-time link within 30 minutes to reset your password:\\n{reset_link}\\n\\n"
+                    f"Hello {rows[0].get('full_name') or 'user'},\n\n"
+                    f"Use this one-time link within 30 minutes to reset your password:\n{reset_link}\n\n"
                     "If you did not request this, ignore this email."
                 )
                 if not sent:
