@@ -314,52 +314,76 @@ def login():
 def forgot_password():
     if request.method == "POST":
         email = request.form.get("email", "").strip().lower()
-        # Always show the same response to avoid revealing whether an account exists.
-        rows = db.table("users").select("id,email,full_name").eq("email", email).limit(1).execute().data or []
-        if rows:
-            raw_token = secrets.token_urlsafe(32)
-            token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
-            expires = datetime.now(timezone.utc) + timedelta(minutes=30)
-            db.table("password_reset_tokens").insert({
-                "user_id": rows[0]["id"], "token_hash": token_hash,
-                "expires_at": expires.isoformat(), "used_at": None
-            }).execute()
-            reset_link = url_for("reset_password", token=raw_token, _external=True)
-            send_email(email, "Reset your Library Desk password",
-                       f"Hello {rows[0].get('full_name') or 'user'},\\n\\nUse this one-time link within 30 minutes to reset your password:\\n{reset_link}\\n\\nIf you did not request this, ignore this email.")
-        flash("If that email is registered, a password reset link has been sent. Please check your inbox.", "success")
-        return redirect(url_for("login"))
+        if not valid_email(email):
+            flash("Enter a valid registered email address.", "danger")
+            return render_template("forgot_password.html")
+        try:
+            # Use the same public response whether or not the account exists.
+            rows = db.table("users").select("id,email,full_name").eq("email", email).limit(1).execute().data or []
+            if rows:
+                raw_token = secrets.token_urlsafe(32)
+                token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+                expires = datetime.now(timezone.utc) + timedelta(minutes=30)
+                db.table("password_reset_tokens").insert({
+                    "user_id": rows[0]["id"], "token_hash": token_hash,
+                    "expires_at": expires.isoformat(), "used_at": None
+                }).execute()
+                reset_link = url_for("reset_password", token=raw_token, _external=True)
+                sent = send_email(
+                    email,
+                    "Reset your Library Desk password",
+                    f"Hello {rows[0].get('full_name') or 'user'},\\n\\n"
+                    f"Use this one-time link within 30 minutes to reset your password:\\n{reset_link}\\n\\n"
+                    "If you did not request this, ignore this email."
+                )
+                if not sent:
+                    app.logger.error("Password reset email could not be sent for a registered account.")
+                    flash("We could not send the reset email. Please contact the library administrator.", "danger")
+                    return render_template("forgot_password.html")
+            flash("If that email is registered, a password reset link has been sent. Please check your inbox.", "success")
+            return redirect(url_for("login"))
+        except Exception:
+            app.logger.exception("Forgot-password request failed. Check the password_reset_tokens table and Supabase configuration.")
+            flash("Password recovery is temporarily unavailable. Please contact the library administrator.", "danger")
+            return render_template("forgot_password.html")
     return render_template("forgot_password.html")
+
 
 @app.route("/reset-password/<token>", methods=["GET", "POST"])
 def reset_password(token):
-    token_hash = hashlib.sha256(token.encode()).hexdigest()
-    rows = db.table("password_reset_tokens").select("*").eq("token_hash", token_hash).is_("used_at", "null").limit(1).execute().data or []
-    valid = None
-    if rows:
-        candidate = rows[0]
-        try:
-            expiry = datetime.fromisoformat(candidate["expires_at"].replace("Z", "+00:00"))
-            if expiry > datetime.now(timezone.utc):
-                valid = candidate
-        except (ValueError, TypeError, KeyError):
-            valid = None
-    if not valid:
-        flash("This reset link is invalid or expired. Please request a new one.", "danger")
+    try:
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        rows = db.table("password_reset_tokens").select("*").eq("token_hash", token_hash).is_("used_at", "null").limit(1).execute().data or []
+        valid = None
+        if rows:
+            candidate = rows[0]
+            try:
+                expiry = datetime.fromisoformat(candidate["expires_at"].replace("Z", "+00:00"))
+                if expiry > datetime.now(timezone.utc):
+                    valid = candidate
+            except (ValueError, TypeError, KeyError):
+                valid = None
+        if not valid:
+            flash("This reset link is invalid or expired. Please request a new one.", "danger")
+            return redirect(url_for("forgot_password"))
+        if request.method == "POST":
+            password = request.form.get("password", "")
+            confirm = request.form.get("confirm", "")
+            if len(password) < 10 or len(password) > 128:
+                flash("Use a password with 10–128 characters.", "danger")
+            elif password != confirm:
+                flash("The passwords do not match.", "danger")
+            else:
+                db.table("users").update({"password_hash": generate_password_hash(password)}).eq("id", valid["user_id"]).execute()
+                db.table("password_reset_tokens").update({"used_at": datetime.now(timezone.utc).isoformat()}).eq("id", valid["id"]).execute()
+                flash("Your password has been reset. Please log in with your new password.", "success")
+                return redirect(url_for("login"))
+        return render_template("reset_password.html")
+    except Exception:
+        app.logger.exception("Password reset failed. Check the password_reset_tokens table and users.password_hash column.")
+        flash("We could not complete password reset. Please request a new link or contact the library administrator.", "danger")
         return redirect(url_for("forgot_password"))
-    if request.method == "POST":
-        password = request.form.get("password", "")
-        confirm = request.form.get("confirm", "")
-        if len(password) < 10:
-            flash("Use a password with at least 10 characters.", "danger")
-        elif password != confirm:
-            flash("The passwords do not match.", "danger")
-        else:
-            db.table("users").update({"password_hash": generate_password_hash(password)}).eq("id", valid["user_id"]).execute()
-            db.table("password_reset_tokens").update({"used_at": datetime.now(timezone.utc).isoformat()}).eq("id", valid["id"]).execute()
-            flash("Your password has been reset. Please log in with your new password.", "success")
-            return redirect(url_for("login"))
-    return render_template("reset_password.html")
+
 
 @app.route("/scheduled-reminders", methods=["POST"])
 def scheduled_reminders():

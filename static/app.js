@@ -44,6 +44,35 @@
     });
   });
 
+  // Full-screen dashboard control. Browsers may restrict this on some mobile browsers.
+  var fsButton = d.getElementById('fullscreen-toggle');
+  function paintFullscreen() {
+    if (!fsButton) return;
+    var active = !!d.fullscreenElement;
+    fsButton.innerHTML = active ? '⛶ <span>Exit full screen</span>' : '⛶ <span>Full screen</span>';
+    fsButton.setAttribute('aria-label', active ? 'Exit full screen' : 'Enter full screen');
+    fsButton.title = active ? 'Exit full screen' : 'Enter full screen';
+  }
+  if (fsButton) {
+    fsButton.addEventListener('click', async function () {
+      try {
+        if (!d.fullscreenElement) {
+          var target = d.documentElement;
+          if (target.requestFullscreen) await target.requestFullscreen();
+          else if (target.webkitRequestFullscreen) target.webkitRequestFullscreen();
+          else window.alert('Full screen is not supported in this browser. Try opening Library Desk in your browser directly.');
+        } else if (d.exitFullscreen) {
+          await d.exitFullscreen();
+        }
+      } catch (err) {
+        window.alert('Your browser did not allow full screen. On mobile, try opening the website directly in Chrome or Safari.');
+      }
+      paintFullscreen();
+    });
+    d.addEventListener('fullscreenchange', paintFullscreen);
+    paintFullscreen();
+  }
+
   // mobile sidebar
   function nav(open) { d.body.classList.toggle('nav-open', open); }
   var nt = d.getElementById('nav-toggle'), sc = d.getElementById('scrim');

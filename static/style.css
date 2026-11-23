@@ -219,3 +219,11 @@ hr{border:0;border-top:1px solid var(--line);margin:1.5rem 0}
 .auth-submit{width:100%;min-height:44px;margin-top:.25rem}
 .auth-switch{margin:1rem 0 0}
 @media(max-width:720px){.auth-wrap{grid-template-columns:1fr;gap:.4rem;margin:1rem auto}.auth-intro{padding:.5rem .1rem}.auth-intro h1{font-size:2rem}.auth-panel{padding:1.1rem}.accent-picker{max-width:92px;font-size:.72rem;padding:0 .35rem}}
+
+/* Dashboard full-screen control */
+.fullscreen-btn{flex:none}
+@media(max-width:640px){
+  .top{padding-left:.75rem;padding-right:.75rem;gap:.4rem}
+  .fullscreen-btn{height:34px;padding:0 .55rem;font-size:.75rem}
+  .fullscreen-btn span{display:none}
+}
