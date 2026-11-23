@@ -1,22 +1,90 @@
 {% extends "base.html" %}
 {% from "_macros.html" import badge, post_button %}
-{% block title %}Verify QR{% endblock %}
+{% block title %}Scan QR code{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Verify a loan code</h1></div>
-<form method="get" class="row panel" style="margin-bottom:1.25rem">
-  <div class="field" style="flex:2"><label for="token">Code printed under the QR</label>
-    <input id="token" name="token" value="{{ token }}" placeholder="LIBRARY-LOAN-12" autofocus></div>
-  <button class="btn" type="submit">Look up</button>
-</form>
-<p class="small muted">Tip: a USB or phone QR scanner can type the code into this box for you.</p>
-{% if loan %}
-<div class="panel">
-  <h3>{{ loan.books.title }} {{ badge('Overdue' if loan.is_overdue else loan.status) }}</h3>
-  <p class="muted">{{ loan.books.author }}</p>
-  <p>{{ loan.users.full_name }} ({{ loan.users.role }}), ID {{ loan.users.school_id }}<br>
-     Copies: {{ loan.quantity }}<br>Borrowed {{ loan.borrowed_date }}, due {{ loan.due_date }}{% if loan.returned_date %}, returned {{ loan.returned_date }}{% endif %}
-     {% if loan.fine %}<br><strong style="color:var(--late)">Late fine: {{ currency }}{{ '%.2f'|format(loan.fine) }}</strong>{% endif %}</p>
-  {% if loan.status == 'Borrowed' %}{{ post_button(url_for('return_book', loan_id=loan.id), 'Mark returned', 'btn', 'Record this return?') }}{% endif %}
+<div class="page-head">
+  <div><h1>Scan QR code</h1><p class="muted">Use your device camera to scan a book or equipment loan QR code.</p></div>
 </div>
+
+<section class="qr-scanner">
+  <h2>Camera scanner</h2>
+  <p class="small muted">Allow camera access when your browser asks. Point the camera at the QR code.</p>
+  <div id="qr-reader"></div>
+  <p id="scan-status" class="hint" role="status">Scanner is ready. Select a camera if prompted.</p>
+</section>
+
+<form method="get" class="row panel" style="margin-bottom:1.25rem" id="verify-form">
+  <div class="field" style="flex:2"><label for="token">Or enter the QR code manually</label>
+    <input id="token" name="token" value="{{ token }}" placeholder="LIBRARY-LOAN-12 or LIBRARY-EQUIP-12" autocomplete="off"></div>
+  <button class="btn" type="submit">Look up code</button>
+</form>
+<p class="small muted">You can also use a USB or handheld QR scanner; it will type the code into the box above.</p>
+
+{% if loan %}
+  {% if token.startswith('LIBRARY-EQUIP-') %}
+  <div class="panel">
+    <h2>Equipment loan {{ badge('Overdue' if loan.is_overdue else loan.status) }}</h2>
+    <p><strong>{{ loan.equipment.brand or '' }} {{ loan.equipment.model or '' }}</strong></p>
+    <p class="muted small">Asset tag: {{ loan.equipment.asset_tag }} · {{ loan.equipment.equipment_type }}</p>
+    <p>Borrower: {{ loan.users.full_name }} ({{ loan.users.school_id }})<br>
+       Borrowed: {{ loan.borrowed_date }}<br>Due date: {{ loan.due_date }}
+       {% if loan.returned_date %}<br>Returned: {{ loan.returned_date }}{% endif %}</p>
+    {% if loan.status == 'Borrowed' %}
+    <form method="post" action="{{ url_for('return_equipment', loan_id=loan.id) }}" class="field">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="condition_in">Condition upon return</label>
+      <select id="condition_in" name="condition_in">
+        <option>Good</option><option>New</option><option>Fair</option><option>Needs Repair</option>
+      </select>
+      <label for="return_notes" style="margin-top:.7rem">Return notes (optional)</label>
+      <input id="return_notes" name="return_notes" placeholder="Add notes about the returned equipment">
+      <button class="btn" type="submit" onclick="return confirm('Record this equipment return?')">Mark equipment returned</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="panel">
+    <h2>{{ loan.books.title }} {{ badge('Overdue' if loan.is_overdue else loan.status) }}</h2>
+    <p class="muted">{{ loan.books.author }}</p>
+    <p>{{ loan.users.full_name }} ({{ loan.users.role }}), ID {{ loan.users.school_id }}<br>
+       Copies: {{ loan.quantity }}<br>Borrowed {{ loan.borrowed_date }}, due {{ loan.due_date }}{% if loan.returned_date %}, returned {{ loan.returned_date }}{% endif %}
+       {% if loan.fine %}<br><strong style="color:var(--late)">Late fine: {{ currency }}{{ '%.2f'|format(loan.fine) }}</strong>{% endif %}</p>
+    {% if loan.status == 'Borrowed' %}{{ post_button(url_for('return_book', loan_id=loan.id), 'Mark returned', 'btn', 'Record this return?') }}{% endif %}
+  </div>
+  {% endif %}
 {% endif %}
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(function () {
+  const status = document.getElementById('scan-status');
+  const tokenInput = document.getElementById('token');
+  const form = document.getElementById('verify-form');
+  const reader = document.getElementById('qr-reader');
+  if (!reader || typeof Html5QrcodeScanner === 'undefined') {
+    status.textContent = 'Camera scanner could not load. You can still enter or scan the code using a USB scanner.';
+    return;
+  }
+  const scanner = new Html5QrcodeScanner('qr-reader', {
+    fps: 10,
+    qrbox: function (width, height) {
+      const size = Math.min(width, height, 260);
+      return { width: size, height: size };
+    },
+    rememberLastUsedCamera: true,
+    supportedScanTypes: [Html5QrcodeScanType.SCAN_TYPE_CAMERA]
+  }, false);
+  let submitted = false;
+  function onScanSuccess(decodedText) {
+    if (submitted) return;
+    submitted = true;
+    tokenInput.value = decodedText.trim();
+    status.textContent = 'QR code detected. Opening the loan record…';
+    try { scanner.clear(); } catch (e) {}
+    form.requestSubmit();
+  }
+  scanner.render(onScanSuccess, function () {});
+  status.textContent = 'Choose a camera and point it at a QR code.';
+})();
+</script>
 {% endblock %}

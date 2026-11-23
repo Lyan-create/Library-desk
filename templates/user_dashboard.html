@@ -4,7 +4,8 @@
 {% block content %}
 <div class="page-head">
   <div><h1>Hello, {{ session.full_name.split(' ')[0] }}</h1>
-  <p class="muted" style="margin:0">{{ active|length }} borrowed, {{ reservations|length }} reserved. Limit: {{ max_active }} books.</p></div>
+  <p class="muted" style="margin:0">{{ active|length }} borrowed, {{ reservations|length }} reserved. Limit: {{ max_active }} books.</p>
+  <p class="small muted" style="margin:.35rem 0 0">{{ session.role }} · {{ session.department or 'Department not set' }} · {{ session.course_year or 'Course/year not set' }}</p></div>
   <div class="row"><a class="btn" href="{{ url_for('books') }}">Find a book</a><a class="btn ghost" href="{{ url_for('equipment_catalog') }}">Borrow a laptop</a></div>
 </div>
 

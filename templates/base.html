@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Library{% endblock %} | Library Desk</title>
   <script>try{var t=localStorage.getItem('theme');if(t){document.documentElement.dataset.theme=t;}}catch(e){}</script>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/mpc-logo.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body class="{{ 'app' if session.user_id else 'auth' }}">
@@ -37,7 +38,7 @@
 {%- endmacro %}
 {% if session.user_id %}
 <aside class="side no-print" id="side" aria-label="Main navigation">
-  <a class="brand" href="{{ url_for('home') }}"><span class="logo">{{ icon('library') }}</span><span>Library Desk<small>{{ 'Member portal' if session.role in member_roles else 'Staff console' }}</small></span></a>
+  <a class="brand" href="{{ url_for('home') }}"><span class="brand-logo"><img src="{{ url_for('static', filename='images/mpc-logo.png') }}" alt="MPC logo"></span><span>Library Desk<small>{{ 'Member portal' if session.role in member_roles else 'Staff console' }}</small></span></a>
   <nav class="nav">
     {% if session.role in member_roles %}
       <p class="nav-h">Menu</p>
@@ -81,7 +82,11 @@
 <header class="top no-print">
   {% if session.user_id %}<button type="button" class="btn icon menu-btn" id="nav-toggle" aria-label="Open menu" aria-controls="side">{{ icon('menu') }}</button>
   <span class="crumb">{{ self.title() }}</span>
-  {% else %}<a class="brand" href="{{ url_for('home') }}"><span class="logo">{{ icon('library') }}</span><span>Library Desk</span></a><span class="crumb"></span>{% endif %}
+  {% else %}<a class="brand" href="{{ url_for('home') }}"><span class="brand-logo"><img src="{{ url_for('static', filename='images/mpc-logo.png') }}" alt="MPC logo"></span><span>Library Desk</span></a><span class="crumb"></span>{% endif %}
+  <label class="sr-only" for="accent-picker">Choose website color</label>
+  <select id="accent-picker" class="accent-picker" aria-label="Choose website color" title="Personalize colors">
+    <option value="blue">Blue</option><option value="emerald">Emerald</option><option value="violet">Violet</option><option value="rose">Rose</option><option value="amber">Amber</option><option value="teal">Teal</option>
+  </select>
   <button type="button" class="btn icon" id="theme-toggle" aria-label="Switch color theme">{{ icon('moon') }}{{ icon('sun') }}</button>
 </header>
 <main class="main">

@@ -186,10 +186,15 @@ def register():
             flash("Passwords do not match.", "danger")
         else:
             try:
+                department = f.get("department", "").strip()
+                course_year = f.get("course_year", "").strip()
+                if not department or not course_year:
+                    raise ValueError("Department and course/year are required.")
                 db.table("users").insert({
                     "full_name": name, "school_id": school_id, "username": username,
                     "email": email, "password_hash": generate_password_hash(password),
-                    "role": role, "is_active": True
+                    "role": role, "department": department, "course_year": course_year,
+                    "is_active": True
                 }).execute()
                 flash("Account created. You can now log in.", "success")
                 return redirect(url_for("login"))
@@ -214,7 +219,9 @@ def login():
                 user_id=user["id"],
                 username=user["username"],
                 full_name=user.get("full_name") or user["username"],
-                role=user["role"]
+                role=user["role"],
+                department=user.get("department") or "",
+                course_year=user.get("course_year") or ""
             )
             return redirect(url_for("dashboard"))
 
@@ -286,7 +293,12 @@ def books():
         items = [b for b in items if q in (b["title"] or "").lower() or q in (b["author"] or "").lower() or q in (b.get("isbn") or "")]
     if cat:
         items = [b for b in items if b.get("category") == cat]
-    return render_template("books.html", books=items, q=q, category=cat, categories=categories)
+    active_reservations = {}
+    if session.get("role") in MEMBERS:
+        rows = db.table("reservations").select("id,book_id,status").eq("user_id", session["user_id"]).in_("status", ["Pending", "Approved"]).execute().data or []
+        active_reservations = {row["book_id"]: row for row in rows}
+    return render_template("books.html", books=items, q=q, category=cat, categories=categories,
+                           active_reservations=active_reservations)
 
 
 @app.route("/reserve/<int:book_id>", methods=["GET", "POST"])
@@ -426,8 +438,8 @@ def add_copies(book_id):
 @require_login
 @require_role(*STAFF)
 def manage_reservations():
-    items = db.table("reservations").select("*, books(title), users(full_name,school_id)").in_("status", ["Pending", "Approved"]).order("pickup_date").execute().data or []
-    active = [enrich(x) for x in db.table("loans").select("*, books(title), users(full_name,school_id)").eq("status", "Borrowed").order("due_date").execute().data or []]
+    items = db.table("reservations").select("*, books(title), users(full_name,school_id,role,department,course_year)").in_("status", ["Pending", "Approved"]).order("pickup_date").execute().data or []
+    active = [enrich(x) for x in db.table("loans").select("*, books(title), users(full_name,school_id,role,department,course_year)").eq("status", "Borrowed").order("due_date").execute().data or []]
     return render_template("manage_reservations.html", items=items, active=active)
 
 @app.route("/staff/reservation/<int:rid>/<action>", methods=["POST"])
@@ -601,12 +613,17 @@ def equipment_catalog():
     q = request.args.get("q", "").strip().lower()
     kind = request.args.get("type", "").strip()
     items = get_many("equipment", order="asset_tag")
+    active_equipment_requests = {}
+    if session.get("role") in MEMBERS:
+        rows = db.table("equipment_reservations").select("id,equipment_id,status").eq("user_id", session["user_id"]).in_("status", ["Pending", "Approved"]).execute().data or []
+        active_equipment_requests = {row["equipment_id"]: row for row in rows}
     types = sorted({x.get("equipment_type") for x in items if x.get("equipment_type")})
     if q:
         items = [x for x in items if q in " ".join(str(x.get(k) or "") for k in ("asset_tag", "equipment_type", "brand", "model", "serial_number")).lower()]
     if kind:
         items = [x for x in items if x.get("equipment_type") == kind]
-    return render_template("equipment.html", items=items, q=q, kind=kind, types=types)
+    return render_template("equipment.html", items=items, q=q, kind=kind, types=types,
+                           active_equipment_requests=active_equipment_requests)
 
 @app.route("/equipment/reserve/<int:eid>", methods=["GET", "POST"])
 @require_login
@@ -668,6 +685,22 @@ def reserve_equipment(eid):
                 flash("Could not save your request because of a database problem. Please tell the library staff.", "danger")
 
     return render_template("reserve_equipment.html", item=item)
+
+@app.route("/equipment/request/<int:rid>/cancel", methods=["POST"])
+@require_login
+@require_role(*MEMBERS)
+def cancel_equipment_reservation(rid):
+    rows = db.table("equipment_reservations").select("*").eq("id", rid).eq("user_id", session["user_id"]).limit(1).execute().data or []
+    reservation = rows[0] if rows else None
+    if not reservation or reservation.get("status") not in ("Pending", "Approved"):
+        flash("This equipment request can no longer be cancelled.", "warning")
+    else:
+        db.table("equipment_reservations").update({"status": "Cancelled"}).eq("id", rid).execute()
+        if reservation.get("status") == "Approved":
+            db.table("equipment").update({"status": "Available"}).eq("id", reservation["equipment_id"]).eq("status", "Reserved").execute()
+        flash("Equipment request cancelled.", "success")
+    return redirect(url_for("equipment_history"))
+
 
 @app.route("/equipment/history")
 @require_login
@@ -734,8 +767,8 @@ def update_equipment(eid):
 @require_login
 @require_role(*STAFF)
 def manage_equipment_requests():
-    requests = db.table("equipment_reservations").select("*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,email,role)").in_("status", ["Pending", "Approved"]).order("pickup_date").execute().data or []
-    loans = db.table("equipment_loans").select("*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,email,role)").eq("status", "Borrowed").order("due_date").execute().data or []
+    requests = db.table("equipment_reservations").select("*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,email,role,department,course_year)").in_("status", ["Pending", "Approved"]).order("pickup_date").execute().data or []
+    loans = db.table("equipment_loans").select("*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,email,role,department,course_year)").eq("status", "Borrowed").order("due_date").execute().data or []
     today = date.today().isoformat()
     for loan in loans:
         loan["is_overdue"] = loan["due_date"] < today

@@ -1,6 +1,12 @@
 (function () {
   var d = document, root = d.documentElement, mq = matchMedia('(prefers-color-scheme: dark)');
   function isDark() { var t = root.dataset.theme; return t ? t === 'dark' : mq.matches; }
+  try {
+    var savedTheme = localStorage.getItem('theme');
+    var savedAccent = localStorage.getItem('accent');
+    if (savedTheme) root.dataset.theme = savedTheme;
+    if (savedAccent) root.dataset.accent = savedAccent;
+  } catch (e) {}
   function paint() {
     var b = d.getElementById('theme-toggle'); if (!b) return;
     b.dataset.mode = isDark() ? 'dark' : 'light';
@@ -14,6 +20,29 @@
   });
   if (mq.addEventListener) mq.addEventListener('change', paint);
   paint();
+
+  var palette = d.getElementById('accent-picker');
+  if (palette) {
+    try { palette.value = localStorage.getItem('accent') || 'blue'; } catch (e) {}
+    palette.addEventListener('change', function () {
+      root.dataset.accent = palette.value;
+      try { localStorage.setItem('accent', palette.value); } catch (e) {}
+    });
+  }
+
+  // Accessible show/hide password buttons; works with touchscreens too.
+  d.querySelectorAll('[data-toggle-password]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      var input = d.getElementById(button.getAttribute('data-toggle-password'));
+      if (!input) return;
+      var reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      button.textContent = reveal ? 'Hide' : 'Show';
+      button.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+      button.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+      input.focus();
+    });
+  });
 
   // mobile sidebar
   function nav(open) { d.body.classList.toggle('nav-open', open); }

@@ -52,3 +52,21 @@ RENDER ERROR-HANDLING PATCH
 - In Render, confirm the Start Command is: gunicorn app:app --workers 2 --bind 0.0.0.0:$PORT
 - Confirm SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are set in Render Environment.
 - After deployment, inspect the newest Application Logs. If a 500 remains, use the FIRST traceback above the TemplateNotFound message: it identifies the original route/database error.
+
+
+MPC LOGO AND QR CAMERA SCANNER UPDATE
+- The MPC logo is stored at static/images/mpc-logo.png and is used in the site header/sidebar and browser tab icon.
+- Staff can open Tools > Verify QR to scan book and equipment loan QR codes using a camera.
+- Camera scanning requires browser camera permission and a secure connection (HTTPS, such as the Render website).
+- Manual entry and USB QR scanners remain supported.
+
+
+LATEST WEBSITE IMPROVEMENTS
+- MPC logo: static/images/mpc-logo.png is a transparent PNG. The navy canvas is removed; no tile is placed behind the seal.
+- Borrower profiles: registration stores department and course_year for Student and Faculty accounts.
+- Existing Supabase database: run profile_fields_patch.sql in the Supabase SQL Editor once. The columns already shown in your users table are reused.
+- Borrower details: staff reservation and equipment request pages show department and course/year.
+- Personalization: users can choose Blue, Emerald, Violet, Rose, Amber, or Teal and switch Light/Dark mode. Preferences are saved in that browser.
+- Mobile passwords: Show/Hide controls are touch-friendly on login and registration.
+- Reservation state: book and equipment cards show the current active request and offer Cancel instead of showing another Reserve/Request button.
+- QR: the Verify QR page includes camera scanning, with manual entry still available.

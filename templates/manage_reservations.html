@@ -8,7 +8,7 @@
 <div class="table-wrap"><table>
   <thead><tr><th>Member</th><th>Book</th><th>Copies</th><th>Pickup</th><th>Status</th><th></th></tr></thead>
   <tbody>{% for r in items %}
-    <tr><td>{{ r.users.full_name }}<br><span class="small muted">{{ r.users.school_id }}</span></td><td>{{ r.books.title }}</td><td>{{ r.quantity }}</td>
+    <tr><td>{{ r.users.full_name }}<br><span class="small muted">{{ r.users.school_id }} · {{ r.users.role }}</span><br><span class="small muted">{{ r.users.department or 'Department not set' }} · {{ r.users.course_year or 'Course/year not set' }}</span></td><td>{{ r.books.title }}</td><td>{{ r.quantity }}</td>
       <td>{{ r.pickup_date }}{% if r.pickup_date == today %} <span class="badge b-approved">Today</span>{% endif %}</td><td>{{ badge(r.status) }}</td>
       <td class="actions">
         {% if r.status == 'Pending' %}
@@ -24,7 +24,7 @@
 <div class="table-wrap"><table>
   <thead><tr><th>Member</th><th>Book</th><th>Copies</th><th>Due</th><th>Status</th><th></th></tr></thead>
   <tbody>{% for l in active %}
-    <tr><td>{{ l.users.full_name }}<br><span class="small muted">{{ l.users.school_id }}</span></td><td>{{ l.books.title }}</td><td>{{ l.quantity }}</td><td>{{ l.due_date }}</td>
+    <tr><td>{{ l.users.full_name }}<br><span class="small muted">{{ l.users.school_id }} · {{ l.users.role }}</span><br><span class="small muted">{{ l.users.department or 'Department not set' }} · {{ l.users.course_year or 'Course/year not set' }}</span></td><td>{{ l.books.title }}</td><td>{{ l.quantity }}</td><td>{{ l.due_date }}</td>
       <td>{% if l.is_overdue %}<span class="badge b-overdue">{{ l.late_days }} days late, {{ currency }}{{ '%.2f'|format(l.fine) }}</span>
           {% elif l.days_left <= 3 %}<span class="badge b-approved">Due in {{ l.days_left }} days</span>
           {% else %}{{ badge('Borrowed') }}{% endif %}</td>

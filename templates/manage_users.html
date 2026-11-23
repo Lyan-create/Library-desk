@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_macros.html" import post_button %}
-{% block title %}Staff accounts{% endblock %}
+{% block title %}User accounts{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Staff accounts</h1></div>
+<div class="page-head"><h1>User accounts</h1></div>
 <form method="post" class="panel">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <h3>Create a staff account</h3>
@@ -17,9 +17,9 @@
 </form>
 <h2>All users</h2>
 <div class="table-wrap"><table>
-  <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Department</th><th>Course &amp; Year</th><th>Status</th><th></th></tr></thead>
   <tbody>{% for u in users %}
-    <tr><td>{{ u.full_name or '' }}</td><td>{{ u.username }}</td><td class="small">{{ u.email or '' }}</td><td>{{ u.role }}</td>
+    <tr><td>{{ u.full_name or '' }}</td><td>{{ u.username }}</td><td class="small">{{ u.email or '' }}</td><td>{{ u.role }}</td><td>{{ u.department or '—' }}</td><td>{{ u.course_year or '—' }}</td>
       <td>{% if u.is_active %}<span class="badge b-available">Active</span>{% else %}<span class="badge b-rejected">Inactive</span>{% endif %}</td>
       <td class="actions">{% if u.id != session.user_id %}{{ post_button(url_for('toggle_user', uid=u.id), 'Deactivate' if u.is_active else 'Reactivate', 'btn ghost sm') }}{% endif %}</td></tr>
   {% endfor %}</tbody></table></div>

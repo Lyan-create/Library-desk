@@ -21,7 +21,13 @@
     <div class="row" style="justify-content:space-between;align-items:center">
       <span class="small {{ 'muted' if b.available_copies else '' }}">{{ b.available_copies }} of {{ b.total_copies }} available</span>
       {% if session.role in member_roles %}
-        {% if b.available_copies > 0 %}<a class="btn sm" href="{{ url_for('reserve', book_id=b.id) }}">Reserve</a>
+        {% if active_reservations.get(b.id) %}
+          <span class="badge b-approved">Reserved · {{ active_reservations.get(b.id).status }}</span>
+          <form class="inline" method="post" action="{{ url_for('cancel_reservation', rid=active_reservations.get(b.id).id) }}" onsubmit="return confirm('Cancel your reservation for this book?')">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn danger sm" type="submit">Cancel reservation</button>
+          </form>
+        {% elif b.available_copies > 0 %}<a class="btn sm" href="{{ url_for('reserve', book_id=b.id) }}">Reserve</a>
         {% else %}<span class="badge b-rejected">Unavailable</span>{% endif %}
       {% endif %}
     </div>

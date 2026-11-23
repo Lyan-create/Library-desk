@@ -1,15 +1,25 @@
 {% extends "base.html" %}
 {% block title %}Log in{% endblock %}
 {% block content %}
-<div class="panel narrow">
-  <h1>Log in</h1>
-  <p class="muted">Reserve books, track due dates, and see your borrowing history.</p>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="field"><label for="identity">Username or email</label><input id="identity" name="identity" autocomplete="username" required autofocus></div>
-    <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
-    <button class="btn" type="submit">Log in</button>
-  </form>
-  <p class="small muted" style="margin-top:1rem">New student or faculty member? <a href="{{ url_for('register') }}">Create an account</a></p>
+<div class="auth-wrap">
+  <div class="auth-intro">
+    <span class="auth-kicker">MPC • LIBRARY DESK</span>
+    <h1>Welcome back.</h1>
+    <p class="muted">Your next great idea starts here. Sign in to reserve books, request a laptop, and keep your learning on track.</p>
+  </div>
+  <div class="panel narrow auth-panel">
+    <h2 class="auth-panel-title">Sign in to your account</h2>
+    <p class="muted small">Good to see you again. Enter your account details below.</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="field"><label for="identity">Username or email</label><input id="identity" name="identity" autocomplete="username" required autofocus placeholder="Enter your username or email"></div>
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="password-wrap"><input id="password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password"><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div>
+      </div>
+      <button class="btn auth-submit" type="submit">Log in to Library Desk</button>
+    </form>
+    <p class="small muted auth-switch">New student or faculty member? <a href="{{ url_for('register') }}">Create an account</a></p>
+  </div>
 </div>
 {% endblock %}

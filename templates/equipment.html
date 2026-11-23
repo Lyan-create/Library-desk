@@ -27,7 +27,14 @@
     <div class="dev-top"><span class="dev-ic">{{ icon('laptop') }}</span><div><span class="cat">{{ item.equipment_type }}</span><h3>{{ item.brand }} {{ item.model }}</h3><span class="muted small">Asset tag {{ item.asset_tag }}</span></div></div>
     <div class="grow">{% if item.specifications %}{{ specs(item.specifications) }}{% else %}<p class="muted small">Details not listed yet. Ask the library desk.</p>{% endif %}</div>
     <div class="dev-foot"><span>{{ badge(item.status) }}</span><span class="muted small">Condition: {{ item.condition }}</span></div>
-    {% if item.status == 'Available' and session.role in member_roles %}<a class="btn" href="{{ url_for('reserve_equipment', eid=item.id) }}">Request to borrow</a>
+    {% if session.role in member_roles and active_equipment_requests.get(item.id) %}
+      <div class="row" style="align-items:center;justify-content:space-between">
+        <span class="badge b-approved">Request {{ active_equipment_requests.get(item.id).status }}</span>
+        <form class="inline" method="post" action="{{ url_for('cancel_equipment_reservation', rid=active_equipment_requests.get(item.id).id) }}" onsubmit="return confirm('Cancel this equipment request?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger sm" type="submit">Cancel request</button>
+        </form>
+      </div>
+    {% elif item.status == 'Available' and session.role in member_roles %}<a class="btn" href="{{ url_for('reserve_equipment', eid=item.id) }}">Request to borrow</a>
     {% elif item.status != 'Available' %}<span class="btn ghost" aria-disabled="true">Not available right now</span>{% endif %}
   </article>{% endfor %}</div>
 {% else %}<div class="empty">{% if q or kind %}No equipment matches your search.{% else %}No devices have been added yet. Ask the library staff to register equipment.{% endif %}</div>{% endif %}
