@@ -18,9 +18,11 @@
         <div class="field"><label for="role">I am a</label><select id="role" name="role" required><option value="Student" {{ 'selected' if request.form.role != 'Faculty' }}>Student</option><option value="Faculty" {{ 'selected' if request.form.role == 'Faculty' }}>Faculty</option></select></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="department">Department</label><input id="department" name="department" maxlength="100" required value="{{ request.form.department }}" placeholder="e.g. Information Technology"></div>
-        <div class="field"><label for="course_year">Course &amp; Year Level</label><input id="course_year" name="course_year" maxlength="100" required value="{{ request.form.course_year }}" placeholder="e.g. BSIT 2nd Year / Faculty"></div>
+        <div class="field"><label for="department">Department</label><select id="department" name="department" required><option value="">Choose department</option>{% for item in departments %}<option value="{{ item }}" {{ 'selected' if request.form.department == item }}>{{ item }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="course">Course</label><select id="course" name="course" required><option value="">Choose course</option>{% for item in courses %}<option value="{{ item }}" {{ 'selected' if request.form.course == item }}>{{ item }}</option>{% endfor %}</select></div>
       </div>
+      <div class="field"><label for="year_level">Year Level</label><select id="year_level" name="year_level" required><option value="">Choose year level</option>{% for item in year_levels %}<option value="{{ item }}" {{ 'selected' if request.form.year_level == item }}>{{ item }}</option>{% endfor %}</select></div>
+      {% if not departments or not courses or not year_levels %}<p class="hint">Registration choices are being set up. Please contact the library administrator.</p>{% endif %}
       <div class="grid-2">
         <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" required value="{{ request.form.username }}"></div>
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" required value="{{ request.form.email }}"></div>

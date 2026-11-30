@@ -65,6 +65,7 @@
       {% if session.role == 'Admin' %}
         <p class="nav-h">Administration</p>
         {{ link('manage_users', 'Staff Accounts', 'users') }}
+        {{ link('academic_settings', 'Departments & Courses', 'library') }}
       {% endif %}
     {% endif %}
   </nav>
