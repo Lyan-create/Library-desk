@@ -60,11 +60,31 @@ def strict_int(value, minimum=1, maximum=None):
 
 
 def valid_email(value):
+    """Reject whitespace, malformed local parts, and invalid domain labels."""
     value = (value or "").strip()
-    return len(value) <= 254 and bool(re.fullmatch(
-        r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+",
-        value
-    ))
+    if not value or len(value) > 254 or any(ch.isspace() for ch in value):
+        return False
+    if value.count("@") != 1:
+        return False
+    local, domain = value.rsplit("@", 1)
+    if (not local or len(local) > 64 or local.startswith(".") or local.endswith(".")
+            or ".." in local or not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+", local)):
+        return False
+    if len(domain) > 253 or "." not in domain:
+        return False
+    labels = domain.split(".")
+    if any(not label or len(label) > 63 or label.startswith("-") or label.endswith("-")
+           or not re.fullmatch(r"[A-Za-z0-9-]+", label) for label in labels):
+        return False
+    return len(labels[-1]) >= 2 and labels[-1].isalpha()
+
+
+def valid_person_name(value):
+    """Allow real name characters, spaces, apostrophes, hyphens and initials."""
+    value = (value or "").strip()
+    if not value or len(value) > 120:
+        return False
+    return bool(re.fullmatch(r"[^\W\d_]+\.?(?:[ '-][^\W\d_]+\.?)*", value, flags=re.UNICODE))
 
 
 def valid_date(value):
@@ -397,7 +417,7 @@ def register():
         username, email = f.get("username", "").strip(), f.get("email", "").strip().lower()
         password, role = f.get("password", ""), f.get("role", "")
         if (not all([name, school_id, username, email, password]) or role not in MEMBERS
-                or not valid_email(email) or not clean_text(name, 120)
+                or not valid_email(email) or not valid_person_name(name)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", username)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{1,29}", school_id)):
             flash("Check your details. Use a valid email, school ID, and username (3–30 letters, numbers, dots, underscores, or hyphens).", "danger")
@@ -617,8 +637,19 @@ def dashboard():
             "equipment_reserved": sum(x["status"] == "Reserved" for x in equipment_items),
             "copies_total": sum(b["total_copies"] for b in books),
         }
+        academic_groups = {"department": [], "course": [], "year_level": []}
+        academic_kinds = {"department": "Department", "course": "Course", "year_level": "Year Level"}
+        if session.get("role") == "Admin":
+            try:
+                options = academic_options(active_only=False)
+                academic_groups = {kind: [x for x in options if x["option_type"] == kind]
+                                   for kind in academic_kinds}
+            except Exception:
+                app.logger.exception("Could not load academic options on admin dashboard")
+                flash("Academic options could not be loaded. Check the Supabase setup.", "warning")
         return render_template("staff_dashboard.html", stats=stats, reservations=pending_all[:8],
-                               equipment_requests=equipment_requests[:8], overdue_equipment=overdue_equipment[:8])
+                               equipment_requests=equipment_requests[:8], overdue_equipment=overdue_equipment[:8],
+                               academic_groups=academic_groups, academic_kinds=academic_kinds)
 
     uid = session["user_id"]
     loans = [enrich(x) for x in db.table("loans").select("*, books(title,author)").eq("user_id", uid).order("created_at", desc=True).execute().data or []]
@@ -939,13 +970,13 @@ def loan_qr(loan_id):
 def manage_users():
     if request.method == "POST":
         f = request.form
-        staff_name = clean_text(f.get("full_name"), 120)
+        staff_name = f.get("full_name", "").strip()
         staff_username = f.get("username", "").strip()
         staff_email = f.get("email", "").strip().lower()
         if (len(f.get("password", "")) < 8 or len(f.get("password", "")) > 128
                 or f.get("role") not in STAFF
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", staff_username)
-                or not staff_name or not valid_email(staff_email)):
+                or not valid_person_name(staff_name) or not valid_email(staff_email)):
             flash("Enter a valid name, email, username, staff role, and password of 8–128 characters.", "danger")
         else:
             try:
@@ -1025,14 +1056,8 @@ def academic_settings():
         except Exception:
             app.logger.exception("Academic settings update failed")
             flash("Could not update the lists. Check that the academic_options SQL setup has been run in Supabase.", "danger")
-        return redirect(url_for("academic_settings"))
-    try:
-        options = academic_options(active_only=False)
-    except Exception:
-        options = []
-        flash("Run academic_options_setup.sql in Supabase before managing these lists.", "warning")
-    grouped = {kind: [x for x in options if x["option_type"] == kind] for kind in kinds}
-    return render_template("academic_settings.html", grouped=grouped, kinds=kinds)
+        return redirect(url_for("dashboard"))
+    return redirect(url_for("dashboard"))
 
 
 # ---------- equipment / laptop borrowing ----------

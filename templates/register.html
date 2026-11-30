@@ -12,7 +12,7 @@
     <p class="muted small">A few details help us connect your library activity to the right profile.</p>
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" autocomplete="name" maxlength="120" required value="{{ request.form.full_name }}" placeholder="First name and surname"></div>
+      <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" autocomplete="name" maxlength="120" pattern="[A-Za-zÀ-ÖØ-öø-ÿ]+\.?([ '-][A-Za-zÀ-ÖØ-öø-ÿ]+\.?)*" title="Use letters, spaces, apostrophes, hyphens, and initials only." required value="{{ request.form.full_name }}" placeholder="First name and surname"></div>
       <div class="grid-2">
         <div class="field"><label for="school_id">School ID</label><input id="school_id" name="school_id" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9-]{1,29}" required value="{{ request.form.school_id }}" placeholder="Your school ID"></div>
         <div class="field"><label for="role">I am a</label><select id="role" name="role" required><option value="Student" {{ 'selected' if request.form.role != 'Faculty' }}>Student</option><option value="Faculty" {{ 'selected' if request.form.role == 'Faculty' }}>Faculty</option></select></div>
@@ -25,7 +25,7 @@
       {% if not departments or not courses or not year_levels %}<p class="hint">Registration choices are being set up. Please contact the library administrator.</p>{% endif %}
       <div class="grid-2">
         <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" required value="{{ request.form.username }}"></div>
-        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" required value="{{ request.form.email }}"></div>
+        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" pattern="[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+" title="Enter a valid email address without spaces." required value="{{ request.form.email }}"></div>
       </div>
       <div class="grid-2">
         <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div><div class="hint">At least 8 characters.</div></div>
