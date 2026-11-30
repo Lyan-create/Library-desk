@@ -968,7 +968,50 @@ def manage_users():
             except Exception:
                 flash("Could not create the account. Username or email may already exist.", "danger")
         return redirect(url_for("manage_users"))
-    return render_template("manage_users.html", users=get_many("users", "id,username,full_name,email,role,is_active"))
+    return render_template("manage_users.html", users=get_many("users", "id,username,full_name,email,role,department,course_year,is_active"))
+
+@app.route("/staff/users/<int:uid>/edit", methods=["GET", "POST"])
+@require_login
+@require_role("Admin")
+def edit_user(uid):
+    user = get_one("users", uid)
+    if not user:
+        abort(404)
+
+    existing_course_year = (user.get("course_year") or "").strip()
+    existing_course, separator, existing_year = existing_course_year.partition(" - ")
+    if not separator:
+        existing_course, existing_year = existing_course_year, ""
+
+    if request.method == "POST":
+        f = request.form
+        department = f.get("department", "").strip()
+        course = f.get("course", "").strip()
+        year_level = f.get("year_level", "").strip()
+        text_field_pattern = r"[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .&()/,'-]{0,99}"
+        year_level_pattern = r"[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 .&()/,'-]{0,99}"
+        if (not re.fullmatch(text_field_pattern, department)
+                or not re.fullmatch(text_field_pattern, course)
+                or not re.fullmatch(year_level_pattern, year_level)):
+            flash("Enter a valid department, course, and year level. Department and course must not contain numbers.", "danger")
+            return render_template("edit_user.html", user=user, department=department,
+                                   course=course, year_level=year_level)
+        try:
+            db.table("users").update({
+                "department": department,
+                "course_year": f"{course} - {year_level}"
+            }).eq("id", uid).execute()
+            flash("User academic details updated successfully.", "success")
+            return redirect(url_for("manage_users"))
+        except Exception:
+            app.logger.exception("Could not update academic details for user %s", uid)
+            flash("Could not update this account. Please check the Supabase users table fields.", "danger")
+            return render_template("edit_user.html", user=user, department=department,
+                                   course=course, year_level=year_level)
+
+    return render_template("edit_user.html", user=user,
+                           department=user.get("department") or "",
+                           course=existing_course, year_level=existing_year)
 
 @app.route("/staff/users/<int:uid>/toggle", methods=["POST"])
 @require_login

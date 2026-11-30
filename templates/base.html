@@ -41,7 +41,6 @@
   <a class="brand" href="{{ url_for('home') }}"><span class="brand-logo"><img src="{{ url_for('static', filename='images/mpc-logo.png') }}" alt="MPC logo"></span><span>Library Desk<small>{{ 'Member portal' if session.role in member_roles else 'Staff console' }}</small></span></a>
   <nav class="nav">
     {% if session.role in member_roles %}
-      <p class="nav-h">Menu</p>
       {{ link('dashboard', 'Dashboard', 'dash') }}
       {{ link('books', 'Books', 'book') }}
       {{ link('equipment_catalog', 'Laptops & equipment', 'laptop') }}
@@ -80,7 +79,18 @@
 <div class="scrim" id="scrim"></div>
 {% endif %}
 <header class="top no-print">
-  {% if session.user_id %}<button type="button" class="btn ghost sm menu-btn" id="nav-toggle" aria-label="Open navigation menu" aria-controls="side" aria-expanded="false" title="Open or close navigation">{{ icon('menu') }} <span>Menu</span></button>
+  {% if session.user_id %}<button type="button" class="btn ghost sm menu-btn" id="nav-toggle" aria-label="Open navigation" aria-controls="side" aria-expanded="false" title="Open navigation">
+    {% set page_icons = {
+      'dashboard':'dash', 'books':'book', 'equipment_catalog':'laptop',
+      'history':'history', 'equipment_history':'history', 'notifications':'bell',
+      'manage_reservations':'clipboard', 'manage_books':'package',
+      'manage_equipment':'laptop', 'manage_equipment_requests':'inbox',
+      'staff_reminders':'bell', 'verify':'qr', 'manage_users':'users',
+      'reserve':'book', 'reserve_equipment':'laptop',
+      'loan_qr':'qr', 'equipment_qr':'qr', 'edit_user':'library'
+    } %}
+    {{ icon(page_icons.get(request.endpoint, 'library')) }}
+  </button>
   <span class="crumb">{{ self.title() }}</span>
   {% else %}<a class="brand" href="{{ url_for('home') }}"><span class="brand-logo"><img src="{{ url_for('static', filename='images/mpc-logo.png') }}" alt="MPC logo"></span><span>Library Desk</span></a><span class="crumb"></span>{% endif %}
   <label class="sr-only" for="accent-picker">Choose website color</label>
