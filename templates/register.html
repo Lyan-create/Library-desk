@@ -1,6 +1,59 @@
 {% extends "base.html" %}
-{% block title %}Create account{% endblock %}
+{% block title %}Create account<script>
+(() => {
+  const form = document.querySelector('.auth-panel form');
+  if (!form) return;
+  const submit = document.getElementById('register-submit');
+  const status = document.getElementById('register-status');
+  const ids = ['full_name','school_id','username','department','course','year_level','email','password','confirm'];
+  const fields = ids.map(id => document.getElementById(id)).filter(Boolean);
+  const messages = {
+    full_name: 'Use letters only, with spaces, apostrophes, periods for initials, or hyphens. Numbers are not allowed.',
+    department: 'Use letters and normal punctuation only. Numbers are not allowed.',
+    course: 'Use letters and normal punctuation only. Numbers are not allowed.',
+    year_level: 'Enter a valid year level, such as 1st Year.',
+    email: 'Enter a valid email address without spaces. Numbers are allowed.',
+    username: 'Use 3–30 letters, numbers, dots, underscores, or hyphens.',
+    school_id: 'Use 2–30 letters or numbers, with hyphens allowed.',
+    password: 'Password must contain at least 8 characters.',
+    confirm: 'Passwords must match.'
+  };
+  const touched = new Set();
+  function validate(field) {
+    if (field.id === 'confirm') {
+      const password = document.getElementById('password');
+      field.setCustomValidity(field.value && field.value !== password.value ? 'Passwords do not match.' : '');
+    }
+    const valid = field.checkValidity();
+    field.setAttribute('aria-invalid', valid ? 'false' : 'true');
+    const error = document.getElementById(field.id + '_error');
+    if (error) error.textContent = (!valid && touched.has(field.id)) ? (messages[field.id] || field.validationMessage) : '';
+    return valid;
+  }
+  function update() {
+    const allValid = fields.map(validate).every(Boolean);
+    submit.disabled = !allValid;
+    status.textContent = allValid ? 'All fields look valid. You can create your account.' : 'Complete all fields with valid information to enable registration.';
+  }
+  fields.forEach(field => {
+    ['input','change','blur'].forEach(eventName => field.addEventListener(eventName, () => { touched.add(field.id); update(); }));
+  });
+  form.addEventListener('submit', event => {
+    fields.forEach(field => touched.add(field.id));
+    update();
+    const invalid = fields.find(field => !field.checkValidity());
+    if (invalid) { event.preventDefault(); invalid.focus(); }
+  });
+  update();
+})();
+</script>
+{% endblock %}
 {% block content %}
+<style>
+.auth-panel .field-live-error{display:block;color:#b42318;font-size:.78rem;margin-top:4px}
+.auth-panel input[aria-invalid="true"]{border-color:#b42318;outline-color:#b42318}
+.auth-panel #register-submit:disabled{opacity:.55;cursor:not-allowed}
+</style>
 <div class="auth-wrap">
   <div class="auth-intro">
     <span class="auth-kicker">YOUR MPC LIBRARY, ONE PLACE</span>
@@ -12,28 +65,75 @@
     <p class="muted small">A few details help us connect your library activity to the right profile.</p>
     <form method="post">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" autocomplete="name" maxlength="120" pattern="[A-Za-zÀ-ÖØ-öø-ÿ]+\.?([ '-][A-Za-zÀ-ÖØ-öø-ÿ]+\.?)*" title="Use letters, spaces, apostrophes, hyphens, and initials only." required value="{{ request.form.full_name }}" placeholder="First name and surname"></div>
+      <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" autocomplete="name" maxlength="120" pattern="[A-Za-zÀ-ÖØ-öø-ÿ]+\.?([ '-][A-Za-zÀ-ÖØ-öø-ÿ]+\.?)*" title="Use letters, spaces, apostrophes, hyphens, and initials only." required value="{{ request.form.full_name }}" placeholder="First name and surname"><small class="field-live-error" id="full_name_error" aria-live="polite"></small></div>
       <div class="grid-2">
-        <div class="field"><label for="school_id">School ID</label><input id="school_id" name="school_id" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9-]{1,29}" required value="{{ request.form.school_id }}" placeholder="Your school ID"></div>
+        <div class="field"><label for="school_id">School ID</label><input id="school_id" name="school_id" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9-]{1,29}" required value="{{ request.form.school_id }}" placeholder="Your school ID"><small class="field-live-error" id="school_id_error" aria-live="polite"></small></div>
         <div class="field"><label for="role">I am a</label><select id="role" name="role" required><option value="Student" {{ 'selected' if request.form.role != 'Faculty' }}>Student</option><option value="Faculty" {{ 'selected' if request.form.role == 'Faculty' }}>Faculty</option></select></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="department">Department</label><select id="department" name="department" required><option value="">Choose department</option>{% for item in departments %}<option value="{{ item }}" {{ 'selected' if request.form.department == item }}>{{ item }}</option>{% endfor %}</select></div>
-        <div class="field"><label for="course">Course</label><select id="course" name="course" required><option value="">Choose course</option>{% for item in courses %}<option value="{{ item }}" {{ 'selected' if request.form.course == item }}>{{ item }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="department">Department</label><input id="department" name="department" maxlength="100" pattern="[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .&amp;()/,'-]{0,99}" title="Use letters, spaces, and ordinary punctuation only. No numbers." required value="{{ request.form.department }}" placeholder="Type your department"><small class="field-live-error" id="department_error" aria-live="polite"></small></div>
+        <div class="field"><label for="course">Course</label><input id="course" name="course" maxlength="100" pattern="[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .&amp;()/,'-]{0,99}" title="Use letters, spaces, and ordinary punctuation only. No numbers." required value="{{ request.form.course }}" placeholder="Type your course"><small class="field-live-error" id="course_error" aria-live="polite"></small></div>
       </div>
-      <div class="field"><label for="year_level">Year Level</label><select id="year_level" name="year_level" required><option value="">Choose year level</option>{% for item in year_levels %}<option value="{{ item }}" {{ 'selected' if request.form.year_level == item }}>{{ item }}</option>{% endfor %}</select></div>
-      {% if not departments or not courses or not year_levels %}<p class="hint">Registration choices are being set up. Please contact the library administrator.</p>{% endif %}
+      <div class="field"><label for="year_level">Year Level</label><input id="year_level" name="year_level" maxlength="100" pattern="[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 .&amp;()/,'-]{0,99}" title="Type your year level (up to 100 characters)." required value="{{ request.form.year_level }}" placeholder="e.g. 1st Year"><small class="field-live-error" id="year_level_error" aria-live="polite"></small></div>
       <div class="grid-2">
-        <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" required value="{{ request.form.username }}"></div>
-        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" pattern="[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+" title="Enter a valid email address without spaces." required value="{{ request.form.email }}"></div>
+        <div class="field"><label for="username">Username</label><input id="username" name="username" autocomplete="username" minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" required value="{{ request.form.username }}"><small class="field-live-error" id="username_error" aria-live="polite"></small></div>
+        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" pattern="[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+" title="Enter a valid email address without spaces." required value="{{ request.form.email }}"><small class="field-live-error" id="email_error" aria-live="polite"></small></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div><div class="hint">At least 8 characters.</div></div>
-        <div class="field"><label for="confirm">Confirm password</label><div class="password-wrap"><input id="confirm" name="confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><button class="password-toggle" type="button" data-toggle-password="confirm" aria-label="Show confirm password" aria-pressed="false">Show</button></div></div>
+        <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><small class="field-live-error" id="password_error" aria-live="polite"></small><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div><div class="hint">At least 8 characters.</div></div>
+        <div class="field"><label for="confirm">Confirm password</label><div class="password-wrap"><input id="confirm" name="confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><small class="field-live-error" id="confirm_error" aria-live="polite"></small><button class="password-toggle" type="button" data-toggle-password="confirm" aria-label="Show confirm password" aria-pressed="false">Show</button></div></div>
       </div>
-      <button class="btn auth-submit" type="submit">Create my account</button>
+      <button class="btn auth-submit" id="register-submit" type="submit" disabled>Create my account</button><p class="small muted" id="register-status" aria-live="polite">Complete all fields with valid information to enable registration.</p>
     </form>
     <p class="small muted auth-switch">Already registered? <a href="{{ url_for('login') }}">Log in</a></p>
   </div>
 </div>
+<script>
+(() => {
+  const form = document.querySelector('.auth-panel form');
+  if (!form) return;
+  const submit = document.getElementById('register-submit');
+  const status = document.getElementById('register-status');
+  const ids = ['full_name','school_id','username','department','course','year_level','email','password','confirm'];
+  const fields = ids.map(id => document.getElementById(id)).filter(Boolean);
+  const messages = {
+    full_name: 'Use letters only, with spaces, apostrophes, periods for initials, or hyphens. Numbers are not allowed.',
+    department: 'Use letters and normal punctuation only. Numbers are not allowed.',
+    course: 'Use letters and normal punctuation only. Numbers are not allowed.',
+    year_level: 'Enter a valid year level, such as 1st Year.',
+    email: 'Enter a valid email address without spaces. Numbers are allowed.',
+    username: 'Use 3–30 letters, numbers, dots, underscores, or hyphens.',
+    school_id: 'Use 2–30 letters or numbers, with hyphens allowed.',
+    password: 'Password must contain at least 8 characters.',
+    confirm: 'Passwords must match.'
+  };
+  const touched = new Set();
+  function validate(field) {
+    if (field.id === 'confirm') {
+      const password = document.getElementById('password');
+      field.setCustomValidity(field.value && field.value !== password.value ? 'Passwords do not match.' : '');
+    }
+    const valid = field.checkValidity();
+    field.setAttribute('aria-invalid', valid ? 'false' : 'true');
+    const error = document.getElementById(field.id + '_error');
+    if (error) error.textContent = (!valid && touched.has(field.id)) ? (messages[field.id] || field.validationMessage) : '';
+    return valid;
+  }
+  function update() {
+    const allValid = fields.map(validate).every(Boolean);
+    submit.disabled = !allValid;
+    status.textContent = allValid ? 'All fields look valid. You can create your account.' : 'Complete all fields with valid information to enable registration.';
+  }
+  fields.forEach(field => {
+    ['input','change','blur'].forEach(eventName => field.addEventListener(eventName, () => { touched.add(field.id); update(); }));
+  });
+  form.addEventListener('submit', event => {
+    fields.forEach(field => touched.add(field.id));
+    update();
+    const invalid = fields.find(field => !field.checkValidity());
+    if (invalid) { event.preventDefault(); invalid.focus(); }
+  });
+  update();
+})();
+</script>
 {% endblock %}

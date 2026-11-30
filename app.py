@@ -361,13 +361,6 @@ def check_csrf():
         if not hmac.compare_digest(sent, session.get("_csrf", "")):
             abort(400)
 
-def academic_options(active_only=True):
-    """Read admin-maintained registration options from Supabase."""
-    query = db.table("academic_options").select("id,option_type,name,is_active").order("name")
-    if active_only:
-        query = query.eq("is_active", True)
-    return query.execute().data or []
-
 
 @app.context_processor
 def inject_globals():
@@ -430,10 +423,13 @@ def register():
                 department = f.get("department", "").strip()
                 course = f.get("course", "").strip()
                 year_level = f.get("year_level", "").strip()
-                options = academic_options()
-                allowed = {(x["option_type"], x["name"]) for x in options}
-                if not ("department", department) in allowed or not ("course", course) in allowed or not ("year_level", year_level) in allowed:
-                    raise ValueError("Choose an active department, course, and year level from the lists.")
+                text_field_pattern = r"[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .&()/,'-]{0,99}"
+                year_level_pattern = r"[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 .&()/,'-]{0,99}"
+                if (not department or not course or not year_level
+                        or not re.fullmatch(text_field_pattern, department)
+                        or not re.fullmatch(text_field_pattern, course)
+                        or not re.fullmatch(year_level_pattern, year_level)):
+                    raise ValueError("Department and course must use letters and ordinary punctuation only. Year level may include numbers (for example, 1st Year).")
                 course_year = f"{course} - {year_level}"
                 db.table("users").insert({
                     "full_name": name, "school_id": school_id, "username": username,
@@ -445,14 +441,7 @@ def register():
                 return redirect(url_for("login"))
             except Exception:
                 flash("Registration failed. Your username, email, or school ID may already be registered.", "danger")
-    try:
-        options = academic_options()
-    except Exception:
-        options = []
-    return render_template("register.html",
-        departments=[x["name"] for x in options if x["option_type"] == "department"],
-        courses=[x["name"] for x in options if x["option_type"] == "course"],
-        year_levels=[x["name"] for x in options if x["option_type"] == "year_level"])
+    return render_template("register.html")
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -637,19 +626,8 @@ def dashboard():
             "equipment_reserved": sum(x["status"] == "Reserved" for x in equipment_items),
             "copies_total": sum(b["total_copies"] for b in books),
         }
-        academic_groups = {"department": [], "course": [], "year_level": []}
-        academic_kinds = {"department": "Department", "course": "Course", "year_level": "Year Level"}
-        if session.get("role") == "Admin":
-            try:
-                options = academic_options(active_only=False)
-                academic_groups = {kind: [x for x in options if x["option_type"] == kind]
-                                   for kind in academic_kinds}
-            except Exception:
-                app.logger.exception("Could not load academic options on admin dashboard")
-                flash("Academic options could not be loaded. Check the Supabase setup.", "warning")
         return render_template("staff_dashboard.html", stats=stats, reservations=pending_all[:8],
-                               equipment_requests=equipment_requests[:8], overdue_equipment=overdue_equipment[:8],
-                               academic_groups=academic_groups, academic_kinds=academic_kinds)
+                               equipment_requests=equipment_requests[:8], overdue_equipment=overdue_equipment[:8])
 
     uid = session["user_id"]
     loans = [enrich(x) for x in db.table("loans").select("*, books(title,author)").eq("user_id", uid).order("created_at", desc=True).execute().data or []]
@@ -1015,49 +993,6 @@ def toggle_user(uid):
     return redirect(url_for("manage_users"))
 
 
-
-@app.route("/staff/academic-settings", methods=["GET", "POST"])
-@require_login
-@require_role("Admin")
-def academic_settings():
-    kinds = {"department": "Department", "course": "Course", "year_level": "Year Level"}
-    if request.method == "POST":
-        action = request.form.get("action", "")
-        kind = request.form.get("option_type", "")
-        name = clean_text(request.form.get("name"), 100)
-        try:
-            if kind not in kinds:
-                raise ValueError("Invalid list type.")
-            if action == "add":
-                if not name:
-                    raise ValueError("Enter a name up to 100 characters.")
-                exists = db.table("academic_options").select("id").eq("option_type", kind).ilike("name", name).limit(1).execute().data or []
-                if exists:
-                    raise ValueError("That entry already exists.")
-                db.table("academic_options").insert({"option_type": kind, "name": name, "is_active": True}).execute()
-                flash(f"{kinds[kind]} added. It is now available in registration.", "success")
-            elif action == "edit":
-                option_id = strict_int(request.form.get("option_id"), 1)
-                if not option_id or not name:
-                    raise ValueError("Enter a valid name.")
-                db.table("academic_options").update({"name": name}).eq("id", option_id).eq("option_type", kind).execute()
-                flash(f"{kinds[kind]} updated. Existing user profiles were not changed.", "success")
-            elif action == "toggle":
-                option_id = strict_int(request.form.get("option_id"), 1)
-                current = db.table("academic_options").select("id,is_active").eq("id", option_id).eq("option_type", kind).limit(1).execute().data or []
-                if not current:
-                    raise ValueError("Entry not found.")
-                db.table("academic_options").update({"is_active": not current[0].get("is_active", True)}).eq("id", option_id).execute()
-                flash("Registration option status updated.", "success")
-            else:
-                raise ValueError("Unknown action.")
-        except ValueError as exc:
-            flash(str(exc), "danger")
-        except Exception:
-            app.logger.exception("Academic settings update failed")
-            flash("Could not update the lists. Check that the academic_options SQL setup has been run in Supabase.", "danger")
-        return redirect(url_for("dashboard"))
-    return redirect(url_for("dashboard"))
 
 
 # ---------- equipment / laptop borrowing ----------
