@@ -23,7 +23,7 @@ if not URL or not KEY:
     raise RuntimeError("Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to .env")
 db = create_client(URL, KEY)
 
-BORROW_DAYS = int(os.getenv("DEFAULT_BORROW_DAYS", "14"))
+BORROW_DAYS = 7  # Standard borrowing period for both books and laptops/equipment
 FINE_PER_DAY = float(os.getenv("FINE_PER_DAY", "5"))        # per book, per late day
 CURRENCY = os.getenv("CURRENCY_SYMBOL", "₱")
 MAX_ACTIVE = int(os.getenv("MAX_ACTIVE_BOOKS", "5"))         # pending + approved reservations + borrowed loans
@@ -948,7 +948,17 @@ def manage_users():
 def toggle_user(uid):
     u = get_one("users", uid)
     if not u or uid == session["user_id"]:
-        flash("You cannot change that account.", "warning")
+        flash("You cannot change your own account or an account that does not exist.", "warning")
+    elif u.get("role") == "Admin":
+        if session.get("role") != "Admin":
+            flash("Only another administrator can manage an administrator account.", "danger")
+        else:
+            active_admins = db.table("users").select("id").eq("role", "Admin").eq("is_active", True).execute().data or []
+            if u.get("is_active", True) and len(active_admins) <= 2:
+                flash("At least two active administrator accounts must remain. Create another administrator before disabling this one.", "danger")
+            else:
+                db.table("users").update({"is_active": not u.get("is_active", True)}).eq("id", uid).execute()
+                flash("Administrator account updated.", "success")
     else:
         db.table("users").update({"is_active": not u.get("is_active", True)}).eq("id", uid).execute()
         flash("Account updated.", "success")
@@ -990,13 +1000,13 @@ def reserve_equipment(eid):
         valid_dates = bool(
             pickup and due
             and date.today() <= pickup <= date.today() + timedelta(days=14)
-            and pickup <= due <= pickup + timedelta(days=14)
+            and due == pickup + timedelta(days=BORROW_DAYS)
         )
         if valid_dates:
             pickup, due = pickup.isoformat(), due.isoformat()
 
         if not valid_dates:
-            flash("Choose a pickup date within 14 days and a return date within 14 days after pickup.", "danger")
+            flash(f"Choose a pickup date within 14 days. The return date is fixed at {BORROW_DAYS} days after pickup.", "danger")
         else:
             try:
                 existing = (

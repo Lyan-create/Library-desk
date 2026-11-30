@@ -243,3 +243,10 @@ hr{border:0;border-top:1px solid var(--line);margin:1.5rem 0}
 .menu-btn .ic{width:16px;height:16px}
 #qr-image-upload{height:auto;min-height:42px;padding:.55rem}
 .qr-upload-panel h2{font-size:1rem}
+
+/* Compact remember-me option on the login form */
+.login-options{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:7px 0 12px;font-size:.78rem;line-height:1.2}
+.login-remember{display:inline-flex;align-items:center;gap:6px;margin:0;white-space:nowrap;font-weight:500;color:var(--muted)}
+.login-remember input{width:14px;height:14px;margin:0;flex:0 0 auto}
+.login-options a{white-space:nowrap;font-size:.78rem}
+@media(max-width:420px){.login-options{flex-wrap:wrap;row-gap:7px}.login-remember{white-space:normal}}

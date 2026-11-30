@@ -7,7 +7,21 @@
 {% if item.specifications %}{{ specs(item.specifications) }}{% endif %}
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
  <div class="field"><label for="pickup_date">Preferred pickup date</label><input id="pickup_date" type="date" name="pickup_date" min="{{ today }}" max="{{ max_pickup }}" required></div>
- <div class="field"><label for="requested_return_date">Expected return date</label><input id="requested_return_date" type="date" name="requested_return_date" min="{{ today }}" required><p class="hint">Return date must be within 14 days after pickup.</p></div>
+ <div class="field"><label for="requested_return_date">Expected return date</label><input id="requested_return_date" type="date" name="requested_return_date" readonly required><p class="hint">Standard borrowing period: 7 days after your selected pickup date. The return date is calculated automatically.</p></div>
  <button class="btn" type="submit">Submit request</button>
 </form></div>
+<script>
+(() => {
+  const pickup = document.getElementById('pickup_date');
+  const due = document.getElementById('requested_return_date');
+  function updateDueDate() {
+    if (!pickup.value) { due.value = ''; return; }
+    const d = new Date(pickup.value + 'T12:00:00');
+    d.setDate(d.getDate() + 7);
+    due.value = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+  pickup.addEventListener('change', updateDueDate);
+  updateDueDate();
+})();
+</script>
 {% endblock %}
