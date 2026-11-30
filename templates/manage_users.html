@@ -16,11 +16,21 @@
   <button class="btn" type="submit">Create account</button>
 </form>
 <h2>All users</h2>
+<p class="small muted">Permanent deletion removes login access and personal profile details. Borrowing and reservation history is retained for library records.</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Department</th><th>Course &amp; Year</th><th>Status</th><th></th></tr></thead>
   <tbody>{% for u in users %}
     <tr><td>{{ u.full_name or '' }}</td><td>{{ u.username }}</td><td class="small">{{ u.email or '' }}</td><td>{{ u.role }}</td><td>{{ u.department or '—' }}</td><td>{{ u.course_year or '—' }}</td>
       <td>{% if u.is_active %}<span class="badge b-available">Active</span>{% else %}<span class="badge b-rejected">Inactive</span>{% endif %}</td>
-      <td class="actions"><a class="btn ghost sm" href="{{ url_for('edit_user', uid=u.id) }}">Edit details</a> {% if u.id != session.user_id %}{{ post_button(url_for('toggle_user', uid=u.id), 'Deactivate' if u.is_active else 'Reactivate', 'btn ghost sm') }}{% endif %}</td></tr>
+      <td class="actions">
+        <a class="btn ghost sm" href="{{ url_for('edit_user', uid=u.id) }}">Edit details</a>
+        {% if u.id != session.user_id %}
+          {{ post_button(url_for('toggle_user', uid=u.id), 'Deactivate' if u.is_active else 'Reactivate', 'btn ghost sm') }}
+          <form method="post" action="{{ url_for('delete_user', uid=u.id) }}" style="display:inline" onsubmit="return confirm('Permanently remove this account? The user will no longer be able to log in. Borrowing and reservation history will be kept under Deleted User. This cannot be undone.');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn danger sm" type="submit">Delete permanently</button>
+          </form>
+        {% else %}<span class="small muted">Current account</span>{% endif %}
+      </td></tr>
   {% endfor %}</tbody></table></div>
 {% endblock %}

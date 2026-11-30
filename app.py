@@ -1013,6 +1013,57 @@ def edit_user(uid):
                            department=user.get("department") or "",
                            course=existing_course, year_level=existing_year)
 
+@app.route("/staff/users/<int:uid>/delete", methods=["POST"])
+@require_login
+@require_role("Admin")
+def delete_user(uid):
+    """Permanently revoke an account while retaining linked library history.
+
+    Loan/reservation tables use NOT NULL foreign keys to users, so the user row
+    is anonymized instead of physically removed. Credentials and personal data
+    are replaced, making the account unusable while preserving audit records.
+    """
+    if uid == session.get("user_id"):
+        flash("You cannot delete your own administrator account.", "danger")
+        return redirect(url_for("manage_users"))
+
+    target = get_one("users", uid)
+    if not target:
+        flash("The account was not found.", "warning")
+        return redirect(url_for("manage_users"))
+
+    if target.get("role") == "Admin":
+        active_admins = db.table("users").select("id").eq("role", "Admin").eq("is_active", True).execute().data or []
+        if target.get("is_active", True) and len(active_admins) <= 1:
+            flash("You cannot delete the last active administrator. Create another admin first.", "danger")
+            return redirect(url_for("manage_users"))
+
+    # Unique, unusable replacement credentials; no original personal details remain.
+    marker = secrets.token_hex(6)
+    replacement = {
+        "full_name": "Deleted User",
+        "username": f"deleted-{uid}-{marker}",
+        "email": f"deleted-{uid}-{marker}@deleted.invalid",
+        "school_id": f"DELETED-{uid}-{marker}",
+        "department": None,
+        "course_year": None,
+        "password_hash": generate_password_hash(secrets.token_urlsafe(48)),
+        "is_active": False,
+    }
+    try:
+        db.table("users").update(replacement).eq("id", uid).execute()
+        # Notifications are not borrowing history and may contain personal data.
+        try:
+            db.table("notifications").delete().eq("user_id", uid).execute()
+        except Exception:
+            app.logger.exception("Account %s was anonymized, but its notifications could not be cleared", uid)
+        flash("Account permanently removed. Borrowing and reservation history has been retained under Deleted User.", "success")
+    except Exception:
+        app.logger.exception("Could not permanently remove account %s", uid)
+        flash("Could not delete this account. No changes were confirmed; check the server log.", "danger")
+    return redirect(url_for("manage_users"))
+
+
 @app.route("/staff/users/<int:uid>/toggle", methods=["POST"])
 @require_login
 @require_role("Admin")
