@@ -1,5 +1,4 @@
-import os, io, base64, hmac, secrets, hashlib, smtplib, re, ssl
-from email.message import EmailMessage
+import os, io, base64, hmac, secrets, hashlib, re, json, urllib.request, urllib.error
 from datetime import date, timedelta, datetime, timezone
 from functools import wraps
 import qrcode
@@ -115,57 +114,59 @@ def require_role(*roles):
 
 
 def send_email(to_email, subject, body):
-    """Send email through the configured Library Desk Gmail sender."""
-    host = (os.getenv("MAIL_SERVER") or "smtp.gmail.com").strip()
-    try:
-        port = int(os.getenv("MAIL_PORT") or "587")
-    except ValueError:
-        app.logger.error("Email configuration error: MAIL_PORT must be 587 for Gmail SMTP.")
-        return False
-
-    username = (os.getenv("MAIL_USERNAME") or "").strip()
-    # Google displays App Passwords in groups separated by spaces; remove those spaces.
-    password = re.sub(r"\s+", "", os.getenv("MAIL_PASSWORD") or "")
-    sender = (os.getenv("MAIL_DEFAULT_SENDER") or username).strip()
+    """Send email through the private Google Apps Script HTTPS relay."""
+    service_url = (os.getenv("EMAIL_SERVICE_URL") or "").strip()
+    service_secret = (os.getenv("EMAIL_SERVICE_SECRET") or "").strip()
     recipient = (to_email or "").strip()
 
-    missing = [name for name, value in (
-        ("MAIL_USERNAME", username),
-        ("MAIL_PASSWORD", password),
-        ("MAIL_DEFAULT_SENDER", sender),
-        ("recipient email", recipient),
-    ) if not value]
-    if missing:
-        app.logger.error("Email configuration incomplete; missing: %s", ", ".join(missing))
+    if not service_url or not service_secret:
+        app.logger.error("Email service is not configured. Check EMAIL_SERVICE_URL and EMAIL_SERVICE_SECRET in .env.")
+        return False
+    if not service_url.startswith("https://") or not service_url.endswith("/exec"):
+        app.logger.error("Email service URL must be the HTTPS Google Apps Script web app URL ending in /exec.")
+        return False
+    if not recipient or not valid_email(recipient) or not str(subject or "").strip() or not str(body or "").strip():
+        app.logger.error("Email request has an invalid recipient, subject, or message body.")
         return False
 
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = sender
-    msg["To"] = recipient
-    msg.set_content(body)
+    payload = json.dumps({
+        "secret": service_secret,
+        "to": recipient,
+        "subject": str(subject).strip()[:200],
+        "body": str(body),
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        service_url,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
 
     try:
-        # Gmail submission uses STARTTLS on port 587.
-        with smtplib.SMTP(host, port, timeout=30) as smtp:
-            smtp.ehlo()
-            smtp.starttls(context=ssl.create_default_context())
-            smtp.ehlo()
-            smtp.login(username, password)
-            smtp.send_message(msg)
-        app.logger.info("Library Desk email sent successfully to %s", recipient)
-        return True
-    except smtplib.SMTPAuthenticationError:
-        app.logger.exception(
-            "Gmail rejected SMTP authentication. Check MAIL_USERNAME and MAIL_PASSWORD; "
-            "MAIL_PASSWORD must be the Google App Password, not the normal Gmail password."
-        )
+        # Apps Script may redirect its ContentService response to a Google-hosted URL.
+        with urllib.request.urlopen(req, timeout=30) as response:
+            raw_response = response.read().decode("utf-8", errors="replace")
+        try:
+            result = json.loads(raw_response)
+        except json.JSONDecodeError:
+            app.logger.error("Google email service returned an unexpected response (not JSON).")
+            return False
+
+        if result.get("ok") is True:
+            app.logger.info("Google email service accepted the message for %s.", recipient)
+            return True
+
+        # Do not log the request payload or shared secret.
+        app.logger.error("Google email service rejected the message: %s", result.get("error") or "unspecified error")
         return False
-    except (smtplib.SMTPException, OSError, TimeoutError):
-        app.logger.exception("Library Desk SMTP delivery failed (host=%s, port=%s)", host, port)
+    except urllib.error.HTTPError as exc:
+        app.logger.error("Google email service returned HTTP status %s.", exc.code)
+        return False
+    except (urllib.error.URLError, TimeoutError, OSError):
+        app.logger.exception("Could not connect to the Google email service over HTTPS.")
         return False
     except Exception:
-        app.logger.exception("Unexpected error while sending Library Desk email")
+        app.logger.exception("Unexpected error while sending email through Google Apps Script.")
         return False
 
 def email_user(uid, subject, message):
@@ -176,12 +177,117 @@ def email_user(uid, subject, message):
     except Exception:
         app.logger.exception("Could not look up recipient email")
 
-def notify(uid, title, message):
+def notify(uid, title, message, email=True):
     db.table("notifications").insert({
         "user_id": uid, "title": title, "message": message, "is_read": False
     }).execute()
-    # Existing notification events now also reach the account's registered email.
-    email_user(uid, title, message)
+    # Notification events also reach the account's registered email.
+    # Pass email=False when a dedicated, detailed email is sent separately.
+    if email:
+        email_user(uid, title, message)
+
+def app_link(endpoint, **values):
+    """Absolute link for use inside emails.
+    Set APP_BASE_URL (e.g. https://library-desk.onrender.com) so links work on other devices;
+    otherwise the link uses the address the staff member is browsing from (127.0.0.1 locally)."""
+    base = (os.getenv("APP_BASE_URL") or "").strip().rstrip("/")
+    if base:
+        return base + url_for(endpoint, **values)
+    return url_for(endpoint, _external=True, **values)
+
+def fmt_date(value):
+    try:
+        return date.fromisoformat(str(value)).strftime("%A, %B %d, %Y")
+    except (TypeError, ValueError):
+        return str(value or "N/A")
+
+def borrower_block(user):
+    lines = [
+        f"  Name:           {user.get('full_name') or 'N/A'}",
+        f"  School ID:      {user.get('school_id') or 'N/A'}",
+        f"  Role:           {user.get('role') or 'N/A'}",
+    ]
+    if user.get("department"):
+        lines.append(f"  Department:     {user['department']}")
+    if user.get("course_year"):
+        lines.append(f"  Course / Year:  {user['course_year']}")
+    lines.append(f"  Email:          {user.get('email') or 'N/A'}")
+    return "\n".join(lines)
+
+def send_book_loan_email(loan, book, user):
+    """Confirmation email for an issued book. Never raises; returns True/False.
+    A failure is logged and must never undo the borrowing transaction."""
+    try:
+        to = (user or {}).get("email")
+        if not to:
+            app.logger.error("Book loan #%s confirmation not sent: borrower (user_id=%s) has no email address.",
+                             loan.get("id"), loan.get("user_id"))
+            return False
+        qty = loan.get("quantity") or 1
+        qr_link = app_link("loan_qr", loan_id=loan["id"])
+        body = (
+            f"Hello {user.get('full_name') or 'Library Desk user'},\n\n"
+            "Your book has been issued. Here are the details of your borrowing:\n\n"
+            "BOOK\n"
+            f"  Title:          {book.get('title') or 'N/A'}\n"
+            f"  Author:         {book.get('author') or 'N/A'}\n"
+            f"  Copies:         {qty}\n\n"
+            "BORROWER\n"
+            f"{borrower_block(user)}\n\n"
+            "DATES\n"
+            f"  Borrowed on:    {fmt_date(loan.get('borrowed_date'))}\n"
+            f"  RETURN BY:      {fmt_date(loan.get('due_date'))}\n\n"
+            f"Late returns are charged {CURRENCY}{FINE_PER_DAY:.2f} per book, per day.\n\n"
+            "YOUR QR CODE\n"
+            "Log in to Library Desk and open this link to show your QR code at the library desk:\n"
+            f"  {qr_link}\n\n"
+            "Library Desk"
+        )
+        ok = send_email(to, f"Book borrowing confirmation: {book.get('title') or 'your book'}", body)
+        if not ok:
+            app.logger.error("Book loan #%s was recorded, but the confirmation email to %s could not be sent.", loan.get("id"), to)
+        return ok
+    except Exception:
+        app.logger.exception("Book loan #%s was recorded, but building/sending the confirmation email failed.", (loan or {}).get("id"))
+        return False
+
+def send_equipment_loan_email(loan, item, user):
+    """Confirmation email for an issued laptop/equipment. Never raises; returns True/False."""
+    try:
+        to = (user or {}).get("email")
+        if not to:
+            app.logger.error("Equipment loan #%s confirmation not sent: borrower (user_id=%s) has no email address.",
+                             loan.get("id"), loan.get("user_id"))
+            return False
+        qr_link = app_link("equipment_loan_qr", loan_id=loan["id"])
+        kind = item.get("equipment_type") or "Equipment"
+        body = (
+            f"Hello {user.get('full_name') or 'Library Desk user'},\n\n"
+            f"Your {kind.lower()} has been issued. Here are the details of your borrowing:\n\n"
+            f"{kind.upper()}\n"
+            f"  Brand:          {item.get('brand') or 'N/A'}\n"
+            f"  Model:          {item.get('model') or 'N/A'}\n"
+            f"  Asset tag:      {item.get('asset_tag') or 'N/A'}\n"
+            f"  Condition out:  {loan.get('condition_out') or item.get('condition') or 'N/A'}\n\n"
+            "BORROWER\n"
+            f"{borrower_block(user)}\n\n"
+            "DATES\n"
+            f"  Borrowed on:    {fmt_date(loan.get('borrowed_date'))}\n"
+            f"  RETURN BY:      {fmt_date(loan.get('due_date'))}\n\n"
+            "Please return the device on time and in the same condition.\n\n"
+            "YOUR QR CODE\n"
+            "Log in to Library Desk and open this link to show your QR code at the library desk:\n"
+            f"  {qr_link}\n\n"
+            "Library Desk"
+        )
+        subject = f"{kind} borrowing confirmation: {item.get('brand') or ''} {item.get('model') or ''} ({item.get('asset_tag') or ''})"
+        ok = send_email(to, re.sub(r"\s+", " ", subject).strip(), body)
+        if not ok:
+            app.logger.error("Equipment loan #%s was recorded, but the confirmation email to %s could not be sent.", loan.get("id"), to)
+        return ok
+    except Exception:
+        app.logger.exception("Equipment loan #%s was recorded, but building/sending the confirmation email failed.", (loan or {}).get("id"))
+        return False
 
 def qr_image(text):
     image = qrcode.make(text)
@@ -714,7 +820,16 @@ def issue_book(rid):
     }).execute().data[0]
     db.table("books").update({"available_copies": b["available_copies"] - r["quantity"]}).eq("id", b["id"]).execute()
     db.table("reservations").update({"status": "Issued"}).eq("id", rid).execute()
-    notify(r["user_id"], "Book issued", f"'{b['title']}' is due on {due.isoformat()}. Please return it on time.")
+    # The loan is now saved. Nothing below may undo it or turn it into an error page.
+    try:
+        notify(r["user_id"], "Book issued", f"'{b['title']}' is due on {due.isoformat()}. Please return it on time.", email=False)
+    except Exception:
+        app.logger.exception("Book loan #%s saved, but the in-app notification could not be stored.", loan["id"])
+    borrower = get_one("users", r["user_id"]) or {}
+    if send_book_loan_email(loan, b, borrower):
+        flash(f"Book issued. A confirmation email was sent to {borrower.get('email')}.", "success")
+    else:
+        flash("Book issued, but the confirmation email could not be sent. The error was logged.", "warning")
     return redirect(url_for("loan_qr", loan_id=loan["id"]))
 
 @app.route("/staff/return/<int:loan_id>", methods=["POST"])
@@ -1045,8 +1160,16 @@ def issue_equipment(rid):
             "status": "Borrowed", "condition_out": item.get("condition", "Good")}).execute().data[0]
         db.table("equipment_reservations").update({"status": "Issued"}).eq("id", rid).execute()
         db.table("equipment").update({"status": "Borrowed"}).eq("id", item["id"]).execute()
-        notify(r["user_id"], "Equipment issued", f"{item['asset_tag']} is checked out and due on {due}.")
-        flash("Equipment issued. Record the QR code for verification.", "success")
+        # The loan is now saved. Nothing below may undo it or turn it into an error page.
+        try:
+            notify(r["user_id"], "Equipment issued", f"{item['asset_tag']} is checked out and due on {due}.", email=False)
+        except Exception:
+            app.logger.exception("Equipment loan #%s saved, but the in-app notification could not be stored.", loan["id"])
+        borrower = get_one("users", r["user_id"]) or {}
+        if send_equipment_loan_email(loan, item, borrower):
+            flash(f"Equipment issued. A confirmation email was sent to {borrower.get('email')}.", "success")
+        else:
+            flash("Equipment issued, but the confirmation email could not be sent. The error was logged.", "warning")
         return redirect(url_for("equipment_loan_qr", loan_id=loan["id"]))
     return redirect(url_for("manage_equipment_requests"))
 

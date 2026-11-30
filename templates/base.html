@@ -71,7 +71,7 @@
   <div class="me">
     <span class="avatar">{{ session.full_name[:1]|upper }}</span>
     <span class="who"><b>{{ session.full_name }}</b><small>{{ session.role }}</small></span>
-    <form class="inline" method="post" action="{{ url_for('logout') }}">
+    <form class="inline" method="post" action="{{ url_for('logout') }}" onsubmit="return confirm('Are you sure you want to log out?')">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn icon sm" type="submit" aria-label="Log out" title="Log out">{{ icon('logout') }}</button>
     </form>
@@ -80,9 +80,8 @@
 <div class="scrim" id="scrim"></div>
 {% endif %}
 <header class="top no-print">
-  {% if session.user_id %}<button type="button" class="btn icon menu-btn" id="nav-toggle" aria-label="Open menu" aria-controls="side">{{ icon('menu') }}</button>
+  {% if session.user_id %}<button type="button" class="btn ghost sm menu-btn" id="nav-toggle" aria-label="Open navigation menu" aria-controls="side" aria-expanded="false" title="Open or close navigation">{{ icon('menu') }} <span>Menu</span></button>
   <span class="crumb">{{ self.title() }}</span>
-  <button type="button" class="btn ghost sm fullscreen-btn" id="fullscreen-toggle" aria-label="Enter full screen" title="Enter full screen">⛶ <span>Full screen</span></button>
   {% else %}<a class="brand" href="{{ url_for('home') }}"><span class="brand-logo"><img src="{{ url_for('static', filename='images/mpc-logo.png') }}" alt="MPC logo"></span><span>Library Desk</span></a><span class="crumb"></span>{% endif %}
   <label class="sr-only" for="accent-picker">Choose website color</label>
   <select id="accent-picker" class="accent-picker" aria-label="Choose website color" title="Personalize colors">

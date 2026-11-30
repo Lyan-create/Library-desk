@@ -13,6 +13,15 @@
   <p id="scan-status" class="hint" role="status">Scanner is ready. Select a camera if prompted.</p>
 </section>
 
+<section class="panel qr-upload-panel" style="max-width:560px;margin:0 auto 1.25rem">
+  <h2 style="margin-top:0">Upload QR code image</h2>
+  <p class="small muted">Choose a saved QR code image from your phone or computer. The code will be read and its loan record opened.</p>
+  <label for="qr-image-upload">Select QR image</label>
+  <input id="qr-image-upload" type="file" accept="image/*" capture="environment">
+  <p id="upload-status" class="hint" role="status">Supported: PNG, JPG, and other common image formats.</p>
+  <div id="qr-file-reader" class="sr-only" aria-hidden="true"></div>
+</section>
+
 <form method="get" class="row panel" style="margin-bottom:1.25rem" id="verify-form">
   <div class="field" style="flex:2"><label for="token">Or enter the QR code manually</label>
     <input id="token" name="token" value="{{ token }}" placeholder="LIBRARY-LOAN-12 or LIBRARY-EQUIP-12" autocomplete="off"></div>
@@ -61,6 +70,8 @@
   const tokenInput = document.getElementById('token');
   const form = document.getElementById('verify-form');
   const reader = document.getElementById('qr-reader');
+  const imageInput = document.getElementById('qr-image-upload');
+  const uploadStatus = document.getElementById('upload-status');
   if (!reader || typeof Html5QrcodeScanner === 'undefined') {
     status.textContent = 'Camera scanner could not load. You can still enter or scan the code using a USB scanner.';
     return;
@@ -85,6 +96,27 @@
   }
   scanner.render(onScanSuccess, function () {});
   status.textContent = 'Choose a camera and point it at a QR code.';
+
+  // Decode a QR code from an image without replacing the live camera scanner.
+  if (imageInput && typeof Html5Qrcode !== 'undefined') {
+    imageInput.addEventListener('change', async function () {
+      const file = imageInput.files && imageInput.files[0];
+      if (!file) return;
+      uploadStatus.textContent = 'Reading the QR code image…';
+      const fileDecoder = new Html5Qrcode('qr-file-reader');
+      try {
+        const decoded = await fileDecoder.scanFile(file, true);
+        tokenInput.value = decoded.trim();
+        uploadStatus.textContent = 'QR code found. Opening the matching loan record…';
+        form.requestSubmit();
+      } catch (err) {
+        uploadStatus.textContent = 'No readable QR code was found. Try a clearer, well-lit image.';
+      } finally {
+        try { await fileDecoder.clear(); } catch (e) {}
+        imageInput.value = '';
+      }
+    });
+  }
 })();
 </script>
 {% endblock %}

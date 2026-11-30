@@ -227,3 +227,19 @@ hr{border:0;border-top:1px solid var(--line);margin:1.5rem 0}
   .fullscreen-btn{height:34px;padding:0 .55rem;font-size:.75rem}
   .fullscreen-btn span{display:none}
 }
+
+/* Prevent Microsoft Edge's built-in password reveal button from duplicating our custom Show/Hide control. */
+.password-wrap input::-ms-reveal,
+.password-wrap input::-ms-clear,
+.password-wrap input::-webkit-credentials-auto-fill-button {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+
+/* Persistent expanded layout (survives normal page navigation). */
+.menu-btn{gap:.45rem}
+.menu-btn .ic{width:16px;height:16px}
+#qr-image-upload{height:auto;min-height:42px;padding:.55rem}
+.qr-upload-panel h2{font-size:1rem}

@@ -37,5 +37,5 @@
     {% elif item.status == 'Available' and session.role in member_roles %}<a class="btn" href="{{ url_for('reserve_equipment', eid=item.id) }}">Request to borrow</a>
     {% elif item.status != 'Available' %}<span class="btn ghost" aria-disabled="true">Not available right now</span>{% endif %}
   </article>{% endfor %}</div>
-{% else %}<div class="empty">{% if q or kind %}No equipment matches your search.{% else %}No devices have been added yet. Ask the library staff to register equipment.{% endif %}</div>{% endif %}
+{% else %}<div class="empty">{% if q or kind %}No equipment matches your search. Try clearing the search filters.{% else %}No laptops or equipment are registered in the local database yet. The library admin must add the real devices under Manage Equipment, including brand, model, specifications, condition, and status. Once saved as Available, they will appear here for members to view and reserve.{% endif %}{% if session.role in staff_roles %}<p><a class="btn" href="{{ url_for('manage_equipment') }}">Manage equipment / Add laptop</a></p>{% endif %}</div>{% endif %}
 {% endblock %}
