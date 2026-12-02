@@ -359,3 +359,75 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 @media(max-width:900px) and (min-width:701px){.login-scene{grid-template-columns:minmax(330px,440px) minmax(0,1fr);gap:1.25rem;padding:1.25rem}.login-card{padding:1.25rem}.login-quote p{font-size:clamp(1.7rem,3vw,2.4rem)}}
 @media(max-height:760px) and (min-width:701px){.login-scene{padding-top:1rem;padding-bottom:1rem}.login-card{padding-top:1.1rem;padding-bottom:1.1rem}.login-logo{width:56px;height:56px}.login-brand{margin-bottom:.7rem}.login-heading{margin-bottom:.75rem}.login-form .field{margin-bottom:.6rem}.login-field input{height:42px}.login-divider{margin:.7rem 0 .5rem}.login-help{margin-top:.6rem}}
 @media(max-width:700px){.auth .main{width:100%;min-height:100svh;overflow:visible}.login-scene{width:100%;max-width:none;min-height:100svh;min-height:100dvh;padding:1rem .85rem 1.5rem;gap:.85rem}.login-card{width:min(100%,460px);max-width:460px}.login-quote{max-width:460px}}
+
+/* Compact, balanced login layout — overrides previous login sizing */
+@media (min-width: 701px) {
+  .login-scene {
+    grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+    gap: clamp(1.25rem, 4vw, 4rem);
+    padding: clamp(.75rem, 2vh, 1.25rem) clamp(1rem, 4vw, 3.5rem);
+    min-height: 100svh;
+    min-height: 100dvh;
+  }
+  .login-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 1.25rem 1.45rem 1.05rem;
+    border-radius: 22px;
+  }
+  .login-brand { margin-bottom: .8rem; }
+  .login-logo { width: 54px; height: 54px; margin-bottom: .15rem; }
+  .login-brand-name { font-size: clamp(1.55rem, 2.1vw, 1.85rem); }
+  .login-tagline { margin-top: .08rem; font-size: .8rem; gap: .5rem; }
+  .login-tagline span { width: 25px; }
+  .login-heading { margin-bottom: .8rem; }
+  .login-eyebrow { font-size: .58rem; }
+  .login-heading h1 { font-size: clamp(1.55rem, 2.2vw, 1.85rem); margin: .15rem 0 .18rem; }
+  .login-heading p { font-size: .8rem; }
+  .login-form .field { margin-bottom: .58rem; }
+  .login-field label { margin-bottom: .25rem; font-size: .72rem; }
+  .login-field input { height: 40px; border-radius: 10px; font-size: .85rem; }
+  .login-options { margin: .1rem 0 .65rem; font-size: .7rem; }
+  .login-remember { font-size: .68rem !important; }
+  .login-options a { font-size: .7rem; }
+  .auth-submit { height: 42px; border-radius: 10px; font-size: .86rem; }
+  .login-divider { margin: .75rem 0 .48rem; font-size: .56rem; }
+  .login-register { min-height: 39px; border-radius: 10px; font-size: .8rem; }
+  .login-help { margin: .55rem 0 0; font-size: .65rem; line-height: 1.25; }
+  .login-quote { max-width: 520px; padding: .75rem; }
+  .quote-mark { height: 30px; font-size: 4rem; }
+  .login-quote p { font-size: clamp(1.7rem, 3vw, 2.65rem); line-height: 1.16; margin: .1rem 0 .7rem; }
+  .quote-rule { width: 76px; margin-bottom: .7rem; }
+  .login-quote small { font-size: .58rem; }
+  .login-photo-caption { bottom: .85rem; font-size: .62rem; }
+}
+@media (max-height: 760px) and (min-width: 701px) {
+  .login-scene { padding-top: .55rem; padding-bottom: .55rem; }
+  .login-card { padding-top: .9rem; padding-bottom: .8rem; }
+  .login-brand { margin-bottom: .55rem; }
+  .login-logo { width: 46px; height: 46px; }
+  .login-heading { margin-bottom: .55rem; }
+  .login-form .field { margin-bottom: .45rem; }
+  .login-field input { height: 37px; }
+  .login-options { margin-bottom: .5rem; }
+  .login-divider { margin: .55rem 0 .35rem; }
+  .login-register { min-height: 35px; }
+  .login-help { margin-top: .4rem; }
+}
+@media (max-width: 700px) {
+  .login-card { padding: 1.05rem 1rem .9rem; }
+  .login-brand { margin-bottom: .7rem; }
+  .login-logo { width: 48px; height: 48px; }
+  .login-brand-name { font-size: 1.55rem; }
+  .login-heading { margin-bottom: .7rem; }
+  .login-heading h1 { font-size: 1.55rem; }
+  .login-heading p { font-size: .78rem; }
+  .login-form .field { margin-bottom: .55rem; }
+  .login-field input { height: 41px; }
+  .auth-submit { height: 42px; }
+  .login-divider { margin: .65rem 0 .4rem; }
+  .login-register { min-height: 38px; }
+  .login-help { margin-top: .5rem; font-size: .65rem; }
+  .login-quote p { font-size: 1.25rem; }
+}
+
