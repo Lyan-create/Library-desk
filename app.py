@@ -1,5 +1,6 @@
 import os, io, base64, hmac, secrets, hashlib, re, json, urllib.request, urllib.error
 from datetime import date, timedelta, datetime, timezone
+from zoneinfo import ZoneInfo
 from functools import wraps
 import qrcode
 from dotenv import load_dotenv
@@ -33,6 +34,31 @@ MEMBERS = ("Student", "Faculty")
 
 
 # ---------- helpers ----------
+LIBRARY_TIMEZONE = ZoneInfo("Asia/Manila")
+LIBRARY_CLOSING_TIME = (16, 0)
+
+def local_now():
+    return datetime.now(LIBRARY_TIMEZONE)
+
+def after_hours_request_info(created_at):
+    """Return whether a request was submitted at/after 4 PM Manila time and when approval is allowed."""
+    if not created_at:
+        return {"after_hours": False, "approval_ready": True, "submitted_local": None}
+    try:
+        stamp = datetime.fromisoformat(str(created_at).replace("Z", "+00:00"))
+        if stamp.tzinfo is None:
+            stamp = stamp.replace(tzinfo=timezone.utc)
+        submitted = stamp.astimezone(LIBRARY_TIMEZONE)
+    except (TypeError, ValueError):
+        return {"after_hours": False, "approval_ready": True, "submitted_local": None}
+    after_hours = (submitted.hour, submitted.minute, submitted.second) >= (16, 0, 0)
+    approval_date = submitted.date() + timedelta(days=1) if after_hours else submitted.date()
+    return {
+        "after_hours": after_hours,
+        "approval_ready": local_now().date() >= approval_date,
+        "submitted_local": submitted.strftime("%b %d, %Y %I:%M %p"),
+    }
+
 def get_one(table, rid):
     data = db.table(table).select("*").eq("id", rid).limit(1).execute().data or []
     return data[0] if data else None
@@ -705,7 +731,11 @@ def reserve(book_id):
                 "status": "Pending"
             }).execute()
 
-            flash("Reservation submitted. A librarian will review it.", "success")
+            request_info = after_hours_request_info(local_now().isoformat())
+            if request_info["after_hours"]:
+                flash("Request submitted after the 4:00 PM closing time. It is recorded now and can be approved starting tomorrow. Please wait for approval before collecting the book.", "info")
+            else:
+                flash("Reservation submitted. A librarian will review it.", "success")
             return redirect(url_for("dashboard"))
 
     return render_template("reserve.html", book=book)
@@ -802,6 +832,8 @@ def add_copies(book_id):
 @require_role(*STAFF)
 def manage_reservations():
     items = db.table("reservations").select("*, books(title), users(full_name,school_id,role,department,course_year)").in_("status", ["Pending", "Approved"]).order("pickup_date").execute().data or []
+    for item in items:
+        item.update(after_hours_request_info(item.get("created_at")))
     active = [enrich(x) for x in db.table("loans").select("*, books(title), users(full_name,school_id,role,department,course_year)").eq("status", "Borrowed").order("due_date").execute().data or []]
     return render_template("manage_reservations.html", items=items, active=active)
 
@@ -812,6 +844,8 @@ def reservation_action(rid, action):
     r = get_one("reservations", rid)
     if not r or r["status"] != "Pending" or action not in ("approve", "reject"):
         flash("This reservation cannot be changed.", "warning")
+    elif action == "approve" and after_hours_request_info(r.get("created_at"))["after_hours"] and not after_hours_request_info(r.get("created_at"))["approval_ready"]:
+        flash("This after-hours request was submitted after 4:00 PM and cannot be approved until tomorrow.", "warning")
     elif action == "approve":
         b = get_one("books", r["book_id"])
         held = db.table("reservations").select("quantity").eq("book_id", r["book_id"]).eq("status", "Approved").execute().data or []
@@ -1151,12 +1185,14 @@ def reserve_equipment(eid):
                         "requested_return_date": due,
                         "status": "Pending"
                     }).execute()
-                    notify(
-                        session["user_id"],
-                        "Equipment request submitted",
-                        f"Your request for {item['asset_tag']} is waiting for staff approval."
-                    )
-                    flash("Equipment reservation submitted for approval.", "success")
+                    after_hours = (local_now().hour, local_now().minute) >= (16, 0)
+                    if after_hours:
+                        message = f"Your request for {item['asset_tag']} was submitted after the 4:00 PM closing time. Staff can approve it starting tomorrow. Please wait for approval before collecting the equipment."
+                        flash("Request submitted after the 4:00 PM closing time. It is recorded now and can be approved starting tomorrow.", "info")
+                    else:
+                        message = f"Your request for {item['asset_tag']} is waiting for staff approval."
+                        flash("Equipment reservation submitted for approval.", "success")
+                    notify(session["user_id"], "Equipment request submitted", message)
                     return redirect(url_for("equipment_catalog"))
             except Exception as e:
                 print("Equipment request failed:", repr(e))
@@ -1249,6 +1285,8 @@ def update_equipment(eid):
 @require_role(*STAFF)
 def manage_equipment_requests():
     requests = db.table("equipment_reservations").select("*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,email,role,department,course_year)").in_("status", ["Pending", "Approved"]).order("pickup_date").execute().data or []
+    for item in requests:
+        item.update(after_hours_request_info(item.get("created_at")))
     loans = db.table("equipment_loans").select("*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,email,role,department,course_year)").eq("status", "Borrowed").order("due_date").execute().data or []
     today = date.today().isoformat()
     for loan in loans:
@@ -1262,6 +1300,8 @@ def equipment_request_action(rid, action):
     r = get_one("equipment_reservations", rid)
     if not r or r.get("status") != "Pending" or action not in ("approve", "reject"):
         flash("This equipment request cannot be changed.", "warning")
+    elif action == "approve" and after_hours_request_info(r.get("created_at"))["after_hours"] and not after_hours_request_info(r.get("created_at"))["approval_ready"]:
+        flash("This after-hours equipment request was submitted after 4:00 PM and cannot be approved until tomorrow.", "warning")
     elif action == "approve":
         item = get_one("equipment", r["equipment_id"])
         active = db.table("equipment_reservations").select("id").eq("equipment_id", r["equipment_id"]).eq("status", "Approved").execute().data or []

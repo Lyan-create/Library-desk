@@ -2,43 +2,42 @@
 {% from "_macros.html" import badge, post_button, slip with context %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div><h1>Hello, {{ session.full_name.split(' ')[0] }}</h1>
-  <p class="muted" style="margin:0">{{ active|length }} borrowed, {{ reservations|length }} reserved. Limit: {{ max_active }} books.</p>
-  <p class="small muted" style="margin:.35rem 0 0">{{ session.role }} · {{ session.department or 'Department not set' }} · {{ session.course_year or 'Course/year not set' }}</p></div>
-  <div class="row"><a class="btn" href="{{ url_for('books') }}">Find a book</a><a class="btn ghost" href="{{ url_for('equipment_catalog') }}">Borrow a laptop</a></div>
-</div>
+<section class="member-welcome">
+  <div class="member-welcome-copy">
+    <span class="member-kicker">MEMBER PORTAL</span>
+    <h1>Welcome back, {{ session.full_name.split(' ')[0] }}!</h1>
+    <p>Keep track of your borrowed books, equipment, and library requests in one place.</p>
+    <div class="member-profile-line"><span>{{ session.role }}</span><i></i><span>{{ session.department or 'Department not set' }}</span>{% if session.course_year %}<i></i><span>{{ session.course_year }}</span>{% endif %}</div>
+    <div class="member-quick-actions"><a class="btn" href="{{ url_for('books') }}">Find a book <span aria-hidden="true">→</span></a><a class="btn ghost" href="{{ url_for('equipment_catalog') }}">Borrow a laptop</a></div>
+  </div>
+  <div class="member-welcome-art" aria-hidden="true"><div class="member-art-circle"><span>📚</span></div><div class="member-art-note">Your next great read<br><strong>starts here.</strong></div></div>
+</section>
+
+<section class="member-stats" aria-label="Borrowing summary">
+  <article class="member-stat"><span class="member-stat-icon pink">▤</span><div><span>Currently borrowed</span><strong>{{ active|length }}</strong><small>of {{ max_active }} book limit</small></div></article>
+  <article class="member-stat"><span class="member-stat-icon blue">◷</span><div><span>Open reservations</span><strong>{{ reservations|length }}</strong><small>Requests awaiting collection or review</small></div></article>
+  <article class="member-stat"><span class="member-stat-icon green">✓</span><div><span>Borrowing period</span><strong>{{ borrow_days }} days</strong><small>From the day you collect the item</small></div></article>
+</section>
 
 {% for l in overdue %}
-  <div class="alert late" role="alert"><strong>{{ l.books.title }} is {{ l.late_days }} {{ 'day' if l.late_days == 1 else 'days' }} overdue</strong>
-  It was due on {{ l.due_date }}. Please return it to the library. Fine so far: {{ currency }}{{ '%.2f'|format(l.fine) }}.</div>
+  <div class="alert late" role="alert"><strong>{{ l.books.title }} is {{ l.late_days }} {{ 'day' if l.late_days == 1 else 'days' }} overdue</strong> It was due on {{ l.due_date }}. Please return it to the library. Fine so far: {{ currency }}{{ '%.2f'|format(l.fine) }}.</div>
 {% endfor %}
 {% for l in due_soon %}
-  <div class="alert"><strong>{{ l.books.title }} is due {% if l.days_left == 0 %}today{% elif l.days_left == 1 %}tomorrow{% else %}in {{ l.days_left }} days{% endif %}</strong>
-  Return it by {{ l.due_date }} to avoid a fine of {{ currency }}{{ '%.2f'|format(fine_per_day) }} per day.</div>
+  <div class="alert" role="alert"><strong>{{ l.books.title }} is due {% if l.days_left == 0 %}today{% elif l.days_left == 1 %}tomorrow{% else %}in {{ l.days_left }} days{% endif %}</strong> Return it by {{ l.due_date }} to avoid a fine of {{ currency }}{{ '%.2f'|format(fine_per_day) }} per day.</div>
 {% endfor %}
 
-<h2>Borrowed now</h2>
-{% if active %}<div class="slips">{% for l in active %}{{ slip(l) }}{% endfor %}</div>
-{% else %}<div class="empty">Nothing borrowed. Reserve a book and a librarian will issue it on your pickup date.</div>{% endif %}
+<section class="member-section">
+  <div class="member-section-heading"><div><span class="member-kicker">YOUR LIBRARY</span><h2>Borrowed right now</h2><p>Items currently checked out under your account.</p></div><a href="{{ url_for('history') }}" class="member-text-link">View history →</a></div>
+  {% if active %}<div class="slips member-slips">{% for l in active %}{{ slip(l) }}{% endfor %}</div>
+  {% else %}<div class="member-empty"><span class="member-empty-icon">📖</span><strong>No borrowed books yet</strong><p>Explore the library collection and find something interesting to read.</p><a class="btn" href="{{ url_for('books') }}">Browse books</a></div>{% endif %}
+</section>
 
-<h2>Open reservations</h2>
-{% if reservations %}
-<div class="table-wrap"><table>
-  <thead><tr><th>Book</th><th>Copies</th><th>Pickup date</th><th>Status</th><th></th></tr></thead>
-  <tbody>{% for r in reservations %}
-    <tr><td>{{ r.books.title }}</td><td>{{ r.quantity }}</td><td>{{ r.pickup_date }}</td>
-      <td>{{ badge(r.status) }}{% if r.status == 'Approved' %} <span class="small muted">Ready to collect</span>{% endif %}</td>
-      <td class="actions">{{ post_button(url_for('cancel_reservation', rid=r.id), 'Cancel', 'btn danger sm', 'Cancel this reservation?') }}</td></tr>
-  {% endfor %}</tbody></table></div>
-{% else %}<div class="empty">No open reservations.</div>{% endif %}
+<section class="member-section member-reservations">
+  <div class="member-section-heading"><div><span class="member-kicker">REQUEST TRACKER</span><h2>Open reservations</h2><p>Check the status of your book requests.</p></div></div>
+  {% if reservations %}<div class="table-wrap member-table"><table><thead><tr><th>Book</th><th>Copies</th><th>Pickup date</th><th>Status</th><th></th></tr></thead><tbody>{% for r in reservations %}<tr><td><strong>{{ r.books.title }}</strong></td><td>{{ r.quantity }}</td><td>{{ r.pickup_date }}</td><td>{{ badge(r.status) }}{% if r.status == 'Approved' %}<span class="small muted"> Ready to collect</span>{% endif %}</td><td class="actions">{{ post_button(url_for('cancel_reservation', rid=r.id), 'Cancel', 'btn danger sm', 'Cancel this reservation?') }}</td></tr>{% endfor %}</tbody></table></div>
+  {% else %}<div class="member-reservation-empty"><span>✓</span><div><strong>No open reservations</strong><p>Your active book requests will appear here.</p></div><a href="{{ url_for('books') }}">Find a book →</a></div>{% endif %}
+</section>
 
-{% if notes %}
-<h2>New notifications</h2>
-<div class="table-wrap"><table><tbody>
-  {% for n in notes %}<tr><td><strong>{{ n.title }}</strong><br><span class="muted">{{ n.message }}</span></td><td class="small muted">{{ n.created_at[:10] }}</td></tr>{% endfor %}
-</tbody></table></div>
-<p style="margin-top:.5rem"><a href="{{ url_for('notifications') }}">Open all notifications</a> (this marks them as read)</p>
-{% endif %}
-<p class="small muted" style="margin-top:2rem">Loan period: {{ borrow_days }} days from the day you collect the book. Late fine: {{ currency }}{{ '%.2f'|format(fine_per_day) }} per book per day.</p>
+{% if notes %}<section class="member-section"><div class="member-section-heading"><div><span class="member-kicker">STAY UPDATED</span><h2>New notifications</h2></div><a href="{{ url_for('notifications') }}" class="member-text-link">View all →</a></div><div class="member-notes">{% for n in notes %}<article><span class="member-note-dot"></span><div><strong>{{ n.title }}</strong><p>{{ n.message }}</p></div><time>{{ n.created_at[:10] }}</time></article>{% endfor %}</div><p class="small muted">Opening all notifications marks them as read.</p></section>{% endif %}
+<p class="member-footnote">Loan period: {{ borrow_days }} days from the day you collect the book. Late fine: {{ currency }}{{ '%.2f'|format(fine_per_day) }} per book per day.</p>
 {% endblock %}

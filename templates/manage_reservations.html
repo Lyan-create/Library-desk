@@ -9,10 +9,10 @@
   <thead><tr><th>Member</th><th>Book</th><th>Copies</th><th>Pickup</th><th>Status</th><th></th></tr></thead>
   <tbody>{% for r in items %}
     <tr><td>{{ r.users.full_name }}<br><span class="small muted">{{ r.users.school_id }} · {{ r.users.role }}</span><br><span class="small muted">{{ r.users.department or 'Department not set' }} · {{ r.users.course_year or 'Course/year not set' }}</span></td><td>{{ r.books.title }}</td><td>{{ r.quantity }}</td>
-      <td>{{ r.pickup_date }}{% if r.pickup_date == today %} <span class="badge b-approved">Today</span>{% endif %}</td><td>{{ badge(r.status) }}</td>
+      <td>{{ r.pickup_date }}{% if r.pickup_date == today %} <span class="badge b-approved">Today</span>{% endif %}<br><span class="small muted">Submitted: {{ r.submitted_local or "Time unavailable" }}</span>{% if r.after_hours %}<br><span class="badge b-overdue">After-hours · approval tomorrow</span>{% endif %}</td><td>{{ badge(r.status) }}</td>
       <td class="actions">
         {% if r.status == 'Pending' %}
-          {{ post_button(url_for('reservation_action', rid=r.id, action='approve'), 'Approve') }}
+          {% if r.after_hours and not r.approval_ready %}<span class="small muted">Available to approve tomorrow</span>{% else %}{{ post_button(url_for('reservation_action', rid=r.id, action='approve'), 'Approve') }}{% endif %}
           {{ post_button(url_for('reservation_action', rid=r.id, action='reject'), 'Reject', 'btn danger sm') }}
         {% else %}{{ post_button(url_for('issue_book', rid=r.id), 'Issue book') }}{% endif %}
       </td></tr>
