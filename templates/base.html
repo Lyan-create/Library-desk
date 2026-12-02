@@ -40,7 +40,10 @@
 <aside class="side no-print" id="side" aria-label="Main navigation">
   <a class="brand" href="{{ url_for('home') }}"><span class="brand-logo"><img src="{{ url_for('static', filename='images/mpc-logo.png') }}" alt="MPC logo"></span><span>Library Desk<small>{{ 'Member portal' if session.role in member_roles else 'Staff console' }}</small></span></a>
   <nav class="nav">
-    {% if session.role in member_roles %}
+    {% if session.role == 'Support' %}
+      {{ link('support_dashboard', 'Support Dashboard', 'dash') }}
+      {{ link('help_center', 'Help Center', 'inbox') }}
+    {% elif session.role in member_roles %}
       {{ link('dashboard', 'Dashboard', 'dash') }}
       {{ link('books', 'Books', 'book') }}
       {{ link('equipment_catalog', 'Laptops & equipment', 'laptop') }}
@@ -48,6 +51,7 @@
       {{ link('history', 'Book history', 'history') }}
       {{ link('equipment_history', 'Equipment history', 'history') }}
       {{ link('notifications', 'Notifications', 'bell') }}
+      {{ link('help_center', 'Help Center', 'inbox') }}
     {% else %}
       <p class="nav-h">Overview</p>
       {{ link('dashboard', 'Dashboard', 'dash') }}
@@ -61,6 +65,7 @@
       <p class="nav-h">Tools</p>
       {{ link('staff_reminders', 'Reminders', 'bell') }}
       {{ link('verify', 'Verify QR', 'qr') }}
+      {{ link('help_center', 'Help Center', 'inbox') }}
       {% if session.role == 'Admin' %}
         <p class="nav-h">Administration</p>
         {{ link('manage_users', 'Staff Accounts', 'users') }}
@@ -92,7 +97,7 @@
     {{ icon(page_icons.get(request.endpoint, 'library')) }}
   </button>
   <span class="crumb">{{ self.title() }}</span>
-  {% else %}<a class="brand" href="{{ url_for('home') }}"><span class="brand-logo"><img src="{{ url_for('static', filename='images/mpc-logo.png') }}" alt="MPC logo"></span><span>Library Desk</span></a><span class="crumb"></span>{% endif %}
+  {% else %}<a class="brand" href="{{ url_for('home') }}"><span class="brand-logo"><img src="{{ url_for('static', filename='images/mpc-logo.png') }}" alt="MPC logo"></span><span>Library Desk</span></a><a class="link" href="{{ url_for('help_center') }}">Help Center</a>{% endif %}
   <label class="sr-only" for="accent-picker">Choose website color</label>
   <select id="accent-picker" class="accent-picker" aria-label="Choose website color" title="Personalize colors">
     <option value="blue">Blue</option><option value="emerald">Emerald</option><option value="violet">Violet</option><option value="rose">Rose</option><option value="amber">Amber</option><option value="teal">Teal</option>

@@ -30,6 +30,7 @@ CURRENCY = os.getenv("CURRENCY_SYMBOL", "₱")
 MAX_ACTIVE = int(os.getenv("MAX_ACTIVE_BOOKS", "5"))         # pending + approved reservations + borrowed loans
 REMIND_DAYS = 3
 STAFF = ("Admin", "Librarian")
+SUPPORT_ROLE = "Support"
 MEMBERS = ("Student", "Faculty")
 
 
@@ -576,6 +577,126 @@ def reset_password(token):
         return redirect(url_for("forgot_password"))
 
 
+# ---------- Help Center and Support tickets ----------
+def make_ticket_number():
+    return f"HD-{local_now():%y%m%d}-{secrets.token_hex(3).upper()}"
+
+@app.route("/help", methods=["GET", "POST"])
+def help_center():
+    prefill = {"full_name": "", "email": ""}
+    if session.get("user_id"):
+        try:
+            u = get_one("users", session["user_id"]) or {}
+            prefill = {"full_name": u.get("full_name") or "", "email": u.get("email") or ""}
+        except Exception:
+            pass
+    if request.method == "POST":
+        name = request.form.get("full_name", "").strip()
+        email = request.form.get("email", "").strip().lower()
+        category = request.form.get("category", "").strip()
+        message = request.form.get("message", "").strip()
+        categories = ("Account/Login Help", "Borrowing Assistance", "Reservation or Return", "Website Problem", "Other")
+        if (not valid_person_name(name) or not valid_email(email) or category not in categories
+                or not message or len(message) > 4000 or any(ord(ch) < 32 and ch not in "\n\r\t" for ch in message)):
+            flash("Please check your name, email, concern type, and message (maximum 4,000 characters).", "danger")
+            prefill = {"full_name": name, "email": email}
+        else:
+            try:
+                raw_token = secrets.token_urlsafe(36)
+                token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
+                ticket_number = make_ticket_number()
+                result = db.table("support_tickets").insert({
+                    "ticket_number": ticket_number, "full_name": name, "email": email,
+                    "category": category, "message": message, "status": "Pending",
+                    "access_token_hash": token_hash,
+                    "access_expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
+                }).execute()
+                ticket = (result.data or [None])[0]
+                if not ticket:
+                    raise RuntimeError("Ticket insert returned no record")
+                tracking_link = url_for("track_ticket", token=raw_token, _external=True)
+                sent = send_email(email, f"Library Desk support ticket {ticket_number}",
+                    f"Hello {name},\n\nYour concern has been received.\nTicket number: {ticket_number}\n\n"
+                    f"Use this secure link to view your ticket and Support replies (valid for 30 days):\n{tracking_link}\n\n"
+                    "Keep this email private. If you did not submit this request, you can ignore it.\n\nLibrary Desk Support")
+                if sent:
+                    return render_template("help_submitted.html", ticket_number=ticket_number, email=email, email_sent=True)
+                app.logger.error("Support ticket %s was saved but its tracking email could not be sent", ticket_number)
+                return render_template("help_submitted.html", ticket_number=ticket_number, email=email, email_sent=False)
+            except Exception:
+                app.logger.exception("Could not create a public Help Center ticket")
+                flash("We could not submit your request right now. Please try again later.", "danger")
+                prefill = {"full_name": name, "email": email}
+    return render_template("help_center.html", prefill=prefill)
+
+@app.route("/help/track/<token>")
+def track_ticket(token):
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    rows = db.table("support_tickets").select("*").eq("access_token_hash", token_hash).limit(1).execute().data or []
+    ticket = rows[0] if rows else None
+    if not ticket:
+        flash("That tracking link is invalid. Please use the link from your support email.", "danger")
+        return redirect(url_for("help_center"))
+    try:
+        expires = datetime.fromisoformat(ticket["access_expires_at"].replace("Z", "+00:00"))
+        if expires <= datetime.now(timezone.utc):
+            flash("This tracking link has expired. Please contact the library or submit a new request.", "warning")
+            return redirect(url_for("help_center"))
+    except (ValueError, TypeError, KeyError):
+        abort(404)
+    replies = db.table("support_replies").select("message,created_at,author_role").eq("ticket_id", ticket["id"]).order("created_at").execute().data or []
+    return render_template("ticket_tracking.html", ticket=ticket, replies=replies)
+
+@app.route("/support/tickets")
+@require_login
+@require_role("Support")
+def support_dashboard():
+    tickets = db.table("support_tickets").select("id,ticket_number,full_name,email,category,status,created_at").order("created_at", desc=True).execute().data or []
+    counts = {status: sum(1 for t in tickets if t.get("status") == status) for status in ("Pending", "In Progress", "Resolved")}
+    return render_template("support_dashboard.html", tickets=tickets, counts=counts)
+
+@app.route("/support/ticket/<int:ticket_id>", methods=["GET", "POST"])
+@require_login
+@require_role("Support")
+def support_ticket_detail(ticket_id):
+    ticket = get_one("support_tickets", ticket_id)
+    if not ticket:
+        abort(404)
+    if request.method == "POST":
+        action = request.form.get("action")
+        if action == "reply":
+            message = request.form.get("message", "").strip()
+            if not message or len(message) > 4000:
+                flash("Enter a reply of up to 4,000 characters.", "danger")
+            else:
+                try:
+                    db.table("support_replies").insert({
+                        "ticket_id": ticket_id, "message": message, "author_role": "Support",
+                        "author_name": session.get("full_name", "Library Desk Support")
+                    }).execute()
+                    sent = send_email(ticket["email"], f"Reply to Library Desk ticket {ticket['ticket_number']}",
+                        f"Hello {ticket['full_name']},\n\nSupport has replied to your request:\n\n{message}\n\n"
+                        "Open your original secure tracking link to view the full conversation.\n\nLibrary Desk Support")
+                    flash("Reply saved and email sent." if sent else "Reply saved, but the email could not be sent. Check the email service settings.", "success" if sent else "warning")
+                except Exception:
+                    app.logger.exception("Could not save reply for support ticket %s", ticket_id)
+                    flash("Could not save the reply. Please try again.", "danger")
+        elif action == "status":
+            status = request.form.get("status")
+            if status not in ("Pending", "In Progress", "Resolved"):
+                flash("Choose a valid ticket status.", "danger")
+            else:
+                db.table("support_tickets").update({"status": status}).eq("id", ticket_id).execute()
+                ticket["status"] = status
+                sent = send_email(ticket["email"], f"Library Desk ticket {ticket['ticket_number']} updated",
+                    f"Hello {ticket['full_name']},\n\nThe status of your support request is now: {status}.\n"
+                    "Open your secure tracking link from the original confirmation email to view the latest details.\n\nLibrary Desk Support")
+                flash("Ticket status updated and user notified." if sent else "Ticket status updated. The status email could not be sent.", "success" if sent else "warning")
+        return redirect(url_for("support_ticket_detail", ticket_id=ticket_id))
+    replies = db.table("support_replies").select("*").eq("ticket_id", ticket_id).order("created_at").execute().data or []
+    return render_template("support_ticket_detail.html", ticket=ticket, replies=replies)
+
+
 @app.route("/scheduled-reminders", methods=["POST"])
 def scheduled_reminders():
     """Call daily from an external scheduler using Authorization: Bearer CRON_SECRET."""
@@ -626,6 +747,8 @@ def logout():
 @app.route("/dashboard")
 @require_login
 def dashboard():
+    if session.get("role") == SUPPORT_ROLE:
+        return redirect(url_for("support_dashboard"))
     if session["role"] in STAFF:
         books = get_many("books", order="title")
         loans = db.table("loans").select("status,due_date").execute().data or []
@@ -986,7 +1109,7 @@ def manage_users():
         staff_username = f.get("username", "").strip()
         staff_email = f.get("email", "").strip().lower()
         if (len(f.get("password", "")) < 8 or len(f.get("password", "")) > 128
-                or f.get("role") not in STAFF
+                or f.get("role") not in (*STAFF, SUPPORT_ROLE)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", staff_username)
                 or not valid_person_name(staff_name) or not valid_email(staff_email)):
             flash("Enter a valid name, email, username, staff role, and password of 8–128 characters.", "danger")

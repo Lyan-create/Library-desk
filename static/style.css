@@ -431,3 +431,6 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
   .login-quote p { font-size: 1.25rem; }
 }
 
+
+/* Help Center footer link */
+.login-help a{color:#a52d5a;font-weight:800;text-decoration:none}.login-help a:hover{text-decoration:underline}.login-help span{display:inline-block;margin-top:.2rem;font-weight:600;font-size:.68rem;color:#927d88}
