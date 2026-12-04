@@ -456,10 +456,10 @@ def register():
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", username)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{1,29}", school_id)):
             flash("Check your details. Use a valid email, school ID, and username (3–30 letters, numbers, dots, underscores, or hyphens).", "danger")
-        elif (len(password) < 10 or len(password) > 128
+        elif (len(password) < 10 or len(password) > 128 or password != password.strip()
               or not re.search(r"[A-Z]", password) or not re.search(r"[a-z]", password)
-              or not re.search(r"[0-9]", password) or not re.search(r"[^A-Za-z0-9]", password)):
-            flash("Use 10–128 characters with uppercase and lowercase letters, a number, and a special character.", "danger")
+              or not re.search(r"[0-9]", password) or not re.search(r"[^A-Za-z0-9\s]", password)):
+            flash("Use 10–128 characters with no spaces at the beginning or end; internal spaces are allowed. Include uppercase and lowercase letters, a number, and a special character.", "danger")
         elif password != f.get("confirm", ""):
             flash("Passwords do not match.", "danger")
         else:
@@ -578,8 +578,10 @@ def reset_password(token):
         if request.method == "POST":
             password = request.form.get("password", "")
             confirm = request.form.get("confirm", "")
-            if len(password) < 10 or len(password) > 128:
-                flash("Use a password with 10–128 characters.", "danger")
+            if (len(password) < 10 or len(password) > 128 or password != password.strip()
+                    or not re.search(r"[A-Z]", password) or not re.search(r"[a-z]", password)
+                    or not re.search(r"[0-9]", password) or not re.search(r"[^A-Za-z0-9\s]", password)):
+                flash("Use 10–128 characters with no spaces, including uppercase, lowercase, a number, and a special character.", "danger")
             elif password != confirm:
                 flash("The passwords do not match.", "danger")
             else:
@@ -1142,14 +1144,14 @@ def manage_users():
         staff_username = f.get("username", "").strip()
         staff_email = f.get("email", "").strip().lower()
         staff_password = f.get("password", "")
-        strong_password = (10 <= len(staff_password) <= 128
+        strong_password = (10 <= len(staff_password) <= 128 and staff_password == staff_password.strip()
             and re.search(r"[A-Z]", staff_password) and re.search(r"[a-z]", staff_password)
-            and re.search(r"[0-9]", staff_password) and re.search(r"[^A-Za-z0-9]", staff_password))
+            and re.search(r"[0-9]", staff_password) and re.search(r"[^A-Za-z0-9\s]", staff_password))
         if (not strong_password
                 or f.get("role") not in (*STAFF, SUPPORT_ROLE)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", staff_username)
                 or not valid_person_name(staff_name) or not valid_email(staff_email)):
-            flash("Check the name, email, username, role, and password. Password needs 10+ characters, uppercase, lowercase, a number, and a special character.", "danger")
+            flash("Check the name, email, username, role, and password. Password needs 10+ characters, no spaces at the beginning or end, uppercase, lowercase, a number, and a special character.", "danger")
         else:
             try:
                 # A distinct staff school_id avoids collisions with databases that

@@ -4,7 +4,7 @@
 (() => {
   // Spaces are not meaningful in credentials and identifiers. Block them
   // before insertion so the caret never jumps and password fields stay predictable.
-  const noSpaceIds = ['password', 'confirm', 'username', 'email', 'school_id'];
+  const noSpaceIds = ['username', 'email', 'school_id'];
   noSpaceIds.forEach(id => {
     const field = document.getElementById(id);
     if (!field) return;
@@ -25,6 +25,10 @@
         field.dispatchEvent(new Event('input', { bubbles: true }));
       }
     });
+  });
+  const password = document.getElementById('password');
+  if (password) password.addEventListener('blur', () => {
+    password.value = password.value.replace(/^\s+|\s+$/g, '');
   });
 })();
 </script>
@@ -78,7 +82,7 @@
 (() => {
   // Spaces are not meaningful in credentials and identifiers. Block them
   // before insertion so the caret never jumps and password fields stay predictable.
-  const noSpaceIds = ['password', 'confirm', 'username', 'email', 'school_id'];
+  const noSpaceIds = ['username', 'email', 'school_id'];
   noSpaceIds.forEach(id => {
     const field = document.getElementById(id);
     if (!field) return;
@@ -99,6 +103,10 @@
         field.dispatchEvent(new Event('input', { bubbles: true }));
       }
     });
+  });
+  const password = document.getElementById('password');
+  if (password) password.addEventListener('blur', () => {
+    password.value = password.value.replace(/^\s+|\s+$/g, '');
   });
 })();
 </script>

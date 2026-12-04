@@ -34,8 +34,8 @@
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" pattern="[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+" title="Enter a valid email address without spaces." required value="{{ request.form.email }}"><small class="field-live-error" id="email_error" aria-live="polite"></small></div>
       </div>
       <div class="grid-2">
-        <div class="field password-field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{10,128}" autocomplete="new-password" title="Use 10+ characters with uppercase, lowercase, a number, and a special character." required><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div><small class="field-live-error" id="password_error" aria-live="polite"></small><div class="hint">At least 10 characters, including uppercase, lowercase, a number, and a special character.</div></div>
-        <div class="field password-field"><label for="confirm">Confirm password</label><div class="password-wrap"><input id="confirm" name="confirm" type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{10,128}" autocomplete="new-password" title="Use 10+ characters with uppercase, lowercase, a number, and a special character." required><button class="password-toggle" type="button" data-toggle-password="confirm" aria-label="Show confirm password" aria-pressed="false">Show</button></div><small class="field-live-error" id="confirm_error" aria-live="polite"></small></div>
+        <div class="field password-field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{10,128}" autocomplete="new-password" title="Use 10+ characters; spaces are allowed between characters, but not at the beginning or end. Include uppercase, lowercase, a number, and a special character." required><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div><small class="field-live-error" id="password_error" aria-live="polite"></small><div class="hint">At least 10 characters, including uppercase, lowercase, a number, and a special character.</div></div>
+        <div class="field password-field"><label for="confirm">Confirm password</label><div class="password-wrap"><input id="confirm" name="confirm" type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{10,128}" autocomplete="new-password" title="Use 10+ characters; spaces are allowed between characters, but not at the beginning or end. Include uppercase, lowercase, a number, and a special character." required><button class="password-toggle" type="button" data-toggle-password="confirm" aria-label="Show confirm password" aria-pressed="false">Show</button></div><small class="field-live-error" id="confirm_error" aria-live="polite"></small></div>
       </div>
       <button class="btn auth-submit" id="register-submit" type="submit" disabled>Create my account</button><p class="small muted" id="register-status" aria-live="polite">Complete all fields with valid information to enable registration.</p>
     </form>
@@ -44,6 +44,14 @@
 </div>
 <script>
 (() => {
+  ['password', 'confirm'].forEach(id => {
+    const field = document.getElementById(id);
+    if (!field) return;
+    field.addEventListener('input', () => {
+      if (/^\s/.test(field.value)) field.value = field.value.replace(/^\s+/, '');
+    });
+    field.addEventListener('blur', () => { field.value = field.value.replace(/^\s+|\s+$/g, ''); });
+  });
   ['full_name', 'department', 'course'].forEach(id => {
     const field = document.getElementById(id);
     if (!field) return;
@@ -85,12 +93,15 @@
     email: 'Enter a valid email address without spaces. Numbers are allowed.',
     username: 'Use 3–30 letters, numbers, dots, underscores, or hyphens.',
     school_id: 'Use 2–30 letters or numbers, with hyphens allowed.',
-    password: 'Use 10+ characters with uppercase, lowercase, a number, and a special character.',
+    password: 'Use 10+ characters; spaces are allowed between characters, but not at the beginning or end. Include uppercase, lowercase, a number, and a special character.',
     confirm: 'Passwords must match.'
   };
   const touched = new Set();
   function validate(field) {
-    if (field.id === 'confirm') {
+    if (field.id === 'password' && /^\s|\s$/.test(field.value)) field.setCustomValidity('Passwords cannot start or end with a space.');
+    else if (field.id === 'password') field.setCustomValidity('');
+    if (field.id === 'confirm' && /^\s|\s$/.test(field.value)) field.setCustomValidity('Passwords cannot start or end with a space.');
+    else if (field.id === 'confirm') {
       const password = document.getElementById('password');
       field.setCustomValidity(field.value && field.value !== password.value ? 'Passwords do not match.' : '');
     }
