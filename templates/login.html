@@ -111,3 +111,30 @@
 })();
 </script>
 {% endblock %}
+
+<script>
+(() => {
+  const identity = document.getElementById('identity');
+  if (!identity) return;
+  identity.addEventListener('keydown', event => {
+    if (event.key === ' ' || event.code === 'Space') event.preventDefault();
+  });
+  identity.addEventListener('beforeinput', event => {
+    if (typeof event.data === 'string' && /\\s/.test(event.data)) event.preventDefault();
+  });
+  identity.addEventListener('input', () => {
+    identity.value = identity.value.replace(/\\s+/g, '');
+  });
+  identity.addEventListener('paste', event => {
+    const pasted = (event.clipboardData || window.clipboardData).getData('text');
+    if (/\\s/.test(pasted)) {
+      event.preventDefault();
+      const cleaned = pasted.replace(/\\s+/g, '');
+      const start = identity.selectionStart ?? identity.value.length;
+      const end = identity.selectionEnd ?? identity.value.length;
+      identity.setRangeText(cleaned, start, end, 'end');
+      identity.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+})();
+</script>

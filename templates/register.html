@@ -34,7 +34,7 @@
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" pattern="[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+" title="Enter a valid email address without spaces." required value="{{ request.form.email }}"><small class="field-live-error" id="email_error" aria-live="polite"></small></div>
       </div>
       <div class="grid-2">
-        <div class="field password-field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{10,128}" autocomplete="new-password" title="Use 10+ characters; spaces are allowed between characters, but not at the beginning or end. Include uppercase, lowercase, a number, and a special character." required><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div><small class="field-live-error" id="password_error" aria-live="polite"></small><div class="hint">At least 10 characters, including uppercase, lowercase, a number, and a special character.</div></div>
+        <div class="field password-field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{10,128}" autocomplete="new-password" title="Use 10+ characters; spaces are allowed between characters, but not at the beginning or end. Include uppercase, lowercase, a number, and a special character." required><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div><small class="field-live-error" id="password_error" aria-live="polite"></small><div class="hint">10+ characters with uppercase, lowercase, a number, and a symbol. Internal spaces are okay.</div></div>
         <div class="field password-field"><label for="confirm">Confirm password</label><div class="password-wrap"><input id="confirm" name="confirm" type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{10,128}" autocomplete="new-password" title="Use 10+ characters; spaces are allowed between characters, but not at the beginning or end. Include uppercase, lowercase, a number, and a special character." required><button class="password-toggle" type="button" data-toggle-password="confirm" aria-label="Show confirm password" aria-pressed="false">Show</button></div><small class="field-live-error" id="confirm_error" aria-live="polite"></small></div>
       </div>
       <button class="btn auth-submit" id="register-submit" type="submit" disabled>Create my account</button><p class="small muted" id="register-status" aria-live="polite">Complete all fields with valid information to enable registration.</p>
@@ -79,6 +79,32 @@
     });
     yearLevel.addEventListener('blur', () => { yearLevel.value = yearLevel.value.trim().replace(/ {2,}/g, ' '); });
   }
+  // Username and email must never contain whitespace. Also clean pasted text.
+  ['username', 'email'].forEach(id => {
+    const field = document.getElementById(id);
+    if (!field) return;
+    field.addEventListener('keydown', event => {
+      if (event.key === ' ' || event.code === 'Space' || event.key === 'Tab' && false) event.preventDefault();
+    });
+    field.addEventListener('beforeinput', event => {
+      if (typeof event.data === 'string' && /\\s/.test(event.data)) event.preventDefault();
+    });
+    field.addEventListener('input', () => {
+      const cleaned = field.value.replace(/\\s+/g, '');
+      if (cleaned !== field.value) field.value = cleaned;
+    });
+    field.addEventListener('paste', event => {
+      const pasted = (event.clipboardData || window.clipboardData).getData('text');
+      if (/\\s/.test(pasted)) {
+        event.preventDefault();
+        const cleaned = pasted.replace(/\\s+/g, '');
+        const start = field.selectionStart ?? field.value.length;
+        const end = field.selectionEnd ?? field.value.length;
+        field.setRangeText(cleaned, start, end, 'end');
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+  });
   const form = document.querySelector('.auth-panel form');
   if (!form) return;
   const submit = document.getElementById('register-submit');

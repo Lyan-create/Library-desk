@@ -449,9 +449,11 @@ def register():
     if request.method == "POST":
         f = request.form
         name, school_id = f.get("full_name", "").strip(), f.get("school_id", "").strip()
-        username, email = f.get("username", "").strip(), f.get("email", "").strip().lower()
+        raw_username, raw_email = f.get("username", ""), f.get("email", "")
+        username, email = raw_username, raw_email.lower()
         password, role = f.get("password", ""), f.get("role", "")
         if (not all([name, school_id, username, email, password]) or role not in MEMBERS
+                or any(ch.isspace() for ch in raw_username) or any(ch.isspace() for ch in raw_email)
                 or not valid_email(email) or not valid_person_name(name)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", username)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{1,29}", school_id)):
@@ -490,9 +492,10 @@ def register():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        identity = request.form.get("identity", "").strip()
+        identity = request.form.get("identity", "")
         submitted_password = request.form.get("password", "")
-        if not identity or len(identity) > 254 or not submitted_password or len(submitted_password) > 128:
+        if (not identity or len(identity) > 254 or any(ch.isspace() for ch in identity)
+                or not submitted_password or len(submitted_password) > 128):
             flash("Enter a valid username/email and password.", "danger")
             return render_template("login.html")
         found = db.table("users").select("*").eq("username", identity).limit(1).execute().data or []
@@ -1141,14 +1144,18 @@ def manage_users():
     if request.method == "POST":
         f = request.form
         staff_name = f.get("full_name", "").strip()
-        staff_username = f.get("username", "").strip()
-        staff_email = f.get("email", "").strip().lower()
+        raw_staff_username = f.get("username", "")
+        raw_staff_email = f.get("email", "")
+        staff_username = raw_staff_username
+        staff_email = raw_staff_email.lower()
         staff_password = f.get("password", "")
         strong_password = (10 <= len(staff_password) <= 128 and staff_password == staff_password.strip()
             and re.search(r"[A-Z]", staff_password) and re.search(r"[a-z]", staff_password)
             and re.search(r"[0-9]", staff_password) and re.search(r"[^A-Za-z0-9\s]", staff_password))
         if (not strong_password
                 or f.get("role") not in (*STAFF, SUPPORT_ROLE)
+                or any(ch.isspace() for ch in raw_staff_username)
+                or any(ch.isspace() for ch in raw_staff_email)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", staff_username)
                 or not valid_person_name(staff_name) or not valid_email(staff_email)):
             flash("Check the name, email, username, role, and password. Password needs 10+ characters, no spaces at the beginning or end, uppercase, lowercase, a number, and a special character.", "danger")
