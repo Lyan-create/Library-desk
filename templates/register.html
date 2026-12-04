@@ -1,5 +1,34 @@
 {% extends "base.html" %}
-{% block title %}Create account{% endblock %}
+{% block title %}Create account
+<script>
+(() => {
+  // Spaces are not meaningful in credentials and identifiers. Block them
+  // before insertion so the caret never jumps and password fields stay predictable.
+  const noSpaceIds = ['password', 'confirm', 'username', 'email', 'school_id'];
+  noSpaceIds.forEach(id => {
+    const field = document.getElementById(id);
+    if (!field) return;
+    field.addEventListener('keydown', event => {
+      if (event.key === ' ' || event.code === 'Space') event.preventDefault();
+    });
+    field.addEventListener('beforeinput', event => {
+      if (typeof event.data === 'string' && /\s/.test(event.data)) event.preventDefault();
+    });
+    field.addEventListener('paste', event => {
+      const pasted = (event.clipboardData || window.clipboardData).getData('text');
+      if (/\s/.test(pasted)) {
+        event.preventDefault();
+        const cleaned = pasted.replace(/\s+/g, '');
+        const start = field.selectionStart ?? field.value.length;
+        const end = field.selectionEnd ?? field.value.length;
+        field.setRangeText(cleaned, start, end, 'end');
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+  });
+})();
+</script>
+{% endblock %}
 {% block content %}
 <style>
 .auth-panel .field-live-error{display:block;color:#b42318;font-size:.78rem;margin-top:4px}
@@ -46,9 +75,9 @@
     const field = document.getElementById(id);
     if (!field) return;
     field.addEventListener('input', () => {
-      field.value = field.value.replace(/[0-9_]/g, '').replace(/\\s{2,}/g, ' ');
+      field.value = field.value.replace(/[0-9_]/g, '').replace(/\s{2,}/g, ' ');
     });
-    field.addEventListener('blur', () => { field.value = field.value.trim().replace(/\\s{2,}/g, ' '); });
+    field.addEventListener('blur', () => { field.value = field.value.trim().replace(/\s{2,}/g, ' '); });
   });
   const form = document.querySelector('.auth-panel form');
   if (!form) return;
@@ -94,6 +123,35 @@
     if (invalid) { event.preventDefault(); invalid.focus(); }
   });
   update();
+})();
+</script>
+
+<script>
+(() => {
+  // Spaces are not meaningful in credentials and identifiers. Block them
+  // before insertion so the caret never jumps and password fields stay predictable.
+  const noSpaceIds = ['password', 'confirm', 'username', 'email', 'school_id'];
+  noSpaceIds.forEach(id => {
+    const field = document.getElementById(id);
+    if (!field) return;
+    field.addEventListener('keydown', event => {
+      if (event.key === ' ' || event.code === 'Space') event.preventDefault();
+    });
+    field.addEventListener('beforeinput', event => {
+      if (typeof event.data === 'string' && /\s/.test(event.data)) event.preventDefault();
+    });
+    field.addEventListener('paste', event => {
+      const pasted = (event.clipboardData || window.clipboardData).getData('text');
+      if (/\s/.test(pasted)) {
+        event.preventDefault();
+        const cleaned = pasted.replace(/\s+/g, '');
+        const start = field.selectionStart ?? field.value.length;
+        const end = field.selectionEnd ?? field.value.length;
+        field.setRangeText(cleaned, start, end, 'end');
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+  });
 })();
 </script>
 {% endblock %}

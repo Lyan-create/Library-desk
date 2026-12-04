@@ -4,7 +4,36 @@
 (() => {
   const name = document.getElementById('full_name');
   if (name) name.addEventListener('input', () => {
-    name.value = name.value.replace(/[0-9_]/g, '').replace(/\\s{2,}/g, ' ');
+    name.value = name.value.replace(/[0-9_]/g, '').replace(/\s{2,}/g, ' ');
+  });
+})();
+</script>
+
+<script>
+(() => {
+  // Spaces are not meaningful in credentials and identifiers. Block them
+  // before insertion so the caret never jumps and password fields stay predictable.
+  const noSpaceIds = ['password', 'confirm', 'username', 'email', 'school_id'];
+  noSpaceIds.forEach(id => {
+    const field = document.getElementById(id);
+    if (!field) return;
+    field.addEventListener('keydown', event => {
+      if (event.key === ' ' || event.code === 'Space') event.preventDefault();
+    });
+    field.addEventListener('beforeinput', event => {
+      if (typeof event.data === 'string' && /\s/.test(event.data)) event.preventDefault();
+    });
+    field.addEventListener('paste', event => {
+      const pasted = (event.clipboardData || window.clipboardData).getData('text');
+      if (/\s/.test(pasted)) {
+        event.preventDefault();
+        const cleaned = pasted.replace(/\s+/g, '');
+        const start = field.selectionStart ?? field.value.length;
+        const end = field.selectionEnd ?? field.value.length;
+        field.setRangeText(cleaned, start, end, 'end');
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
   });
 })();
 </script>
@@ -45,7 +74,36 @@
 (() => {
   const name = document.getElementById('full_name');
   if (name) name.addEventListener('input', () => {
-    name.value = name.value.replace(/[0-9_]/g, '').replace(/\\s{2,}/g, ' ');
+    name.value = name.value.replace(/[0-9_]/g, '').replace(/\s{2,}/g, ' ');
+  });
+})();
+</script>
+
+<script>
+(() => {
+  // Spaces are not meaningful in credentials and identifiers. Block them
+  // before insertion so the caret never jumps and password fields stay predictable.
+  const noSpaceIds = ['password', 'confirm', 'username', 'email', 'school_id'];
+  noSpaceIds.forEach(id => {
+    const field = document.getElementById(id);
+    if (!field) return;
+    field.addEventListener('keydown', event => {
+      if (event.key === ' ' || event.code === 'Space') event.preventDefault();
+    });
+    field.addEventListener('beforeinput', event => {
+      if (typeof event.data === 'string' && /\s/.test(event.data)) event.preventDefault();
+    });
+    field.addEventListener('paste', event => {
+      const pasted = (event.clipboardData || window.clipboardData).getData('text');
+      if (/\s/.test(pasted)) {
+        event.preventDefault();
+        const cleaned = pasted.replace(/\s+/g, '');
+        const start = field.selectionStart ?? field.value.length;
+        const end = field.selectionEnd ?? field.value.length;
+        field.setRangeText(cleaned, start, end, 'end');
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
   });
 })();
 </script>
