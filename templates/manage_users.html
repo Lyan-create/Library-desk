@@ -1,19 +1,27 @@
 {% extends "base.html" %}
 {% from "_macros.html" import post_button %}
-{% block title %}Staff Accounts{% endblock %}
+{% block title %}Staff Accounts<script>
+(() => {
+  const name = document.getElementById('full_name');
+  if (name) name.addEventListener('input', () => {
+    name.value = name.value.replace(/[0-9_]/g, '').replace(/\\s{2,}/g, ' ');
+  });
+})();
+</script>
+{% endblock %}
 {% block content %}
 <div class="page-head"><h1>User accounts</h1></div>
 <form method="post" class="panel">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <h3>Create a staff account</h3><p class="small muted">Support accounts can handle Help Center tickets only. They cannot manage library inventory, accounts, or administrative settings.</p>
   <div class="grid-2">
-    <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" required></div>
+    <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" pattern="[A-Za-zÀ-ÖØ-öø-ÿ]+\\.?([ -][A-Za-zÀ-ÖØ-öø-ÿ]+\\.?)*" title="Letters only; numbers are not allowed." required></div>
     <div class="field"><label for="username">Username</label><input id="username" name="username" required></div>
     <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" required></div>
     <div class="field"><label for="role">Role</label><select id="role" name="role"><option>Librarian</option><option>Support</option><option>Admin</option></select></div>
-    <div class="field"><label for="password">Temporary password</label><input id="password" name="password" type="password" minlength="8" required></div>
+    <div class="field"><label for="password">Temporary password</label><input id="password" name="password" type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{10,128}" title="10+ characters with uppercase, lowercase, a number, and a special character." required></div>
   </div>
-  <button class="btn" type="submit">Create account</button>
+  <small class="muted">Password: 10+ characters, including uppercase, lowercase, a number, and a special character.</small><button class="btn" type="submit">Create account</button>
 </form>
 <h2>All users</h2>
 <p class="small muted">Permanent deletion removes login access and personal profile details. Borrowing and reservation history is retained for library records.</p>
@@ -33,4 +41,12 @@
         {% else %}<span class="small muted">Current account</span>{% endif %}
       </td></tr>
   {% endfor %}</tbody></table></div>
+<script>
+(() => {
+  const name = document.getElementById('full_name');
+  if (name) name.addEventListener('input', () => {
+    name.value = name.value.replace(/[0-9_]/g, '').replace(/\\s{2,}/g, ' ');
+  });
+})();
+</script>
 {% endblock %}

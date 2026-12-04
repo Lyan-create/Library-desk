@@ -382,6 +382,21 @@ def csrf_token():
 app.jinja_env.globals["csrf_token"] = csrf_token
 
 @app.before_request
+def admin_idle_timeout():
+    """Automatically sign out Admin sessions after 15 minutes without activity."""
+    if session.get("user_id") and session.get("role") == "Admin":
+        now = datetime.now(timezone.utc).timestamp()
+        last = session.get("_last_activity")
+        if last and now - float(last) > 15 * 60:
+            session.clear()
+            flash("You were signed out after 15 minutes of inactivity for account security.", "warning")
+            if request.endpoint not in ("login", "register", "forgot_password", "reset_password", "static"):
+                return redirect(url_for("login"))
+        else:
+            session["_last_activity"] = now
+
+
+@app.before_request
 def check_csrf():
     if request.method == "POST":
         sent = request.form.get("csrf_token", "")
@@ -441,8 +456,10 @@ def register():
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", username)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{1,29}", school_id)):
             flash("Check your details. Use a valid email, school ID, and username (3–30 letters, numbers, dots, underscores, or hyphens).", "danger")
-        elif len(password) < 8 or len(password) > 128:
-            flash("Password must be between 8 and 128 characters.", "danger")
+        elif (len(password) < 10 or len(password) > 128
+              or not re.search(r"[A-Z]", password) or not re.search(r"[a-z]", password)
+              or not re.search(r"[0-9]", password) or not re.search(r"[^A-Za-z0-9]", password)):
+            flash("Use 10–128 characters with uppercase and lowercase letters, a number, and a special character.", "danger")
         elif password != f.get("confirm", ""):
             flash("Passwords do not match.", "danger")
         else:
@@ -615,6 +632,22 @@ def help_center():
                 if not ticket:
                     raise RuntimeError("Ticket insert returned no record")
                 tracking_link = url_for("track_ticket", token=raw_token, _external=True)
+                # Alert every active Support account so a new public request is not missed.
+                try:
+                    support_users = db.table("users").select("email,full_name").eq("role", SUPPORT_ROLE).eq("is_active", True).execute().data or []
+                    support_link = app_link("support_dashboard")
+                    for support_user in support_users:
+                        if support_user.get("email"):
+                            send_email(
+                                support_user["email"],
+                                f"New Library Desk support request {ticket_number}",
+                                f"Hello {support_user.get('full_name') or 'Support'},\\n\\n"
+                                f"A new request was submitted by {name} ({email}).\\n"
+                                f"Concern: {category}\\nMessage: {message}\\n\\n"
+                                f"Open the Support dashboard: {support_link}\\n\\nLibrary Desk"
+                            )
+                except Exception:
+                    app.logger.exception("Ticket %s was saved, but Support staff notifications failed.", ticket_number)
                 sent = send_email(email, f"Library Desk support ticket {ticket_number}",
                     f"Hello {name},\n\nYour concern has been received.\nTicket number: {ticket_number}\n\n"
                     f"Use this secure link to view your ticket and Support replies (valid for 30 days):\n{tracking_link}\n\n"
@@ -1108,22 +1141,31 @@ def manage_users():
         staff_name = f.get("full_name", "").strip()
         staff_username = f.get("username", "").strip()
         staff_email = f.get("email", "").strip().lower()
-        if (len(f.get("password", "")) < 8 or len(f.get("password", "")) > 128
+        staff_password = f.get("password", "")
+        strong_password = (10 <= len(staff_password) <= 128
+            and re.search(r"[A-Z]", staff_password) and re.search(r"[a-z]", staff_password)
+            and re.search(r"[0-9]", staff_password) and re.search(r"[^A-Za-z0-9]", staff_password))
+        if (not strong_password
                 or f.get("role") not in (*STAFF, SUPPORT_ROLE)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", staff_username)
                 or not valid_person_name(staff_name) or not valid_email(staff_email)):
-            flash("Enter a valid name, email, username, staff role, and password of 8–128 characters.", "danger")
+            flash("Check the name, email, username, role, and password. Password needs 10+ characters, uppercase, lowercase, a number, and a special character.", "danger")
         else:
             try:
+                # A distinct staff school_id avoids collisions with databases that
+                # still have a full UNIQUE constraint on school_id.
+                staff_school_id = "STAFF-" + staff_username
                 db.table("users").insert({
                     "full_name": staff_name, "username": staff_username,
-                    "email": staff_email, "school_id": "STAFF",
-                    "password_hash": generate_password_hash(f["password"]),
+                    "email": staff_email, "school_id": staff_school_id,
+                    "password_hash": generate_password_hash(staff_password),
                     "role": f["role"], "is_active": True
                 }).execute()
-                flash("Staff account created.", "success")
+                app.logger.info("Admin created staff account with role %s and username %s.", f["role"], staff_username)
+                flash(f"{f['role']} account created successfully. It should now appear in Staff Accounts.", "success")
             except Exception:
-                flash("Could not create the account. Username or email may already exist.", "danger")
+                app.logger.exception("Admin could not create staff account (role=%s, username=%s).", f.get("role"), staff_username)
+                flash("Could not create the account. Check Render logs for the database error; the username or email may already exist, or the database role constraint may need updating.", "danger")
         return redirect(url_for("manage_users"))
     return render_template("manage_users.html", users=get_many("users", "id,username,full_name,email,role,department,course_year,is_active"))
 

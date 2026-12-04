@@ -7,7 +7,7 @@
 <section class="card pad"><h2>Borrowing assistance</h2><p class="muted">Ask about borrowing books, laptops, reservations, due dates, and returns.</p></section>
 <section class="card pad"><h2>Track a request</h2><p class="muted">Use the secure tracking link sent to your email after submitting a request.</p></section>
 </div>
-<section class="card pad" style="margin-top:1rem;max-width:850px"><h2>Submit a concern</h2><p class="small muted">Our Support team will reply to the email address you provide. Please do not include passwords or other sensitive information.</p>
+<section class="card pad help-form" style="margin-top:1rem;max-width:850px"><h2>Submit a concern</h2><p class="small muted">Our Support team will reply to the email address you provide. After submitting, check your email for a private tracking link. Please do not include passwords or other sensitive information.</p>
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="grid-2">
 <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" maxlength="120" value="{{ prefill.full_name }}" required></div>
 <div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" maxlength="254" value="{{ prefill.email }}" required></div>

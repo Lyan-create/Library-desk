@@ -1,53 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Create account<script>
-(() => {
-  const form = document.querySelector('.auth-panel form');
-  if (!form) return;
-  const submit = document.getElementById('register-submit');
-  const status = document.getElementById('register-status');
-  const ids = ['full_name','school_id','username','department','course','year_level','email','password','confirm'];
-  const fields = ids.map(id => document.getElementById(id)).filter(Boolean);
-  const messages = {
-    full_name: 'Use letters only, with spaces, apostrophes, periods for initials, or hyphens. Numbers are not allowed.',
-    department: 'Use letters and normal punctuation only. Numbers are not allowed.',
-    course: 'Use letters and normal punctuation only. Numbers are not allowed.',
-    year_level: 'Enter a valid year level, such as 1st Year.',
-    email: 'Enter a valid email address without spaces. Numbers are allowed.',
-    username: 'Use 3–30 letters, numbers, dots, underscores, or hyphens.',
-    school_id: 'Use 2–30 letters or numbers, with hyphens allowed.',
-    password: 'Password must contain at least 8 characters.',
-    confirm: 'Passwords must match.'
-  };
-  const touched = new Set();
-  function validate(field) {
-    if (field.id === 'confirm') {
-      const password = document.getElementById('password');
-      field.setCustomValidity(field.value && field.value !== password.value ? 'Passwords do not match.' : '');
-    }
-    const valid = field.checkValidity();
-    field.setAttribute('aria-invalid', valid ? 'false' : 'true');
-    const error = document.getElementById(field.id + '_error');
-    if (error) error.textContent = (!valid && touched.has(field.id)) ? (messages[field.id] || field.validationMessage) : '';
-    return valid;
-  }
-  function update() {
-    const allValid = fields.map(validate).every(Boolean);
-    submit.disabled = !allValid;
-    status.textContent = allValid ? 'All fields look valid. You can create your account.' : 'Complete all fields with valid information to enable registration.';
-  }
-  fields.forEach(field => {
-    ['input','change','blur'].forEach(eventName => field.addEventListener(eventName, () => { touched.add(field.id); update(); }));
-  });
-  form.addEventListener('submit', event => {
-    fields.forEach(field => touched.add(field.id));
-    update();
-    const invalid = fields.find(field => !field.checkValidity());
-    if (invalid) { event.preventDefault(); invalid.focus(); }
-  });
-  update();
-})();
-</script>
-{% endblock %}
+{% block title %}Create account{% endblock %}
 {% block content %}
 <style>
 .auth-panel .field-live-error{display:block;color:#b42318;font-size:.78rem;margin-top:4px}
@@ -80,8 +32,8 @@
         <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email" pattern="[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+" title="Enter a valid email address without spaces." required value="{{ request.form.email }}"><small class="field-live-error" id="email_error" aria-live="polite"></small></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><small class="field-live-error" id="password_error" aria-live="polite"></small><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div><div class="hint">At least 8 characters.</div></div>
-        <div class="field"><label for="confirm">Confirm password</label><div class="password-wrap"><input id="confirm" name="confirm" type="password" minlength="8" maxlength="128" autocomplete="new-password" required><small class="field-live-error" id="confirm_error" aria-live="polite"></small><button class="password-toggle" type="button" data-toggle-password="confirm" aria-label="Show confirm password" aria-pressed="false">Show</button></div></div>
+        <div class="field"><label for="password">Password</label><div class="password-wrap"><input id="password" name="password" type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{10,128}" autocomplete="new-password" title="Use 10+ characters with uppercase, lowercase, a number, and a special character." required><small class="field-live-error" id="password_error" aria-live="polite"></small><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div><div class="hint">At least 10 characters, including uppercase, lowercase, a number, and a special character.</div></div>
+        <div class="field"><label for="confirm">Confirm password</label><div class="password-wrap"><input id="confirm" name="confirm" type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9]).{10,128}" autocomplete="new-password" title="Use 10+ characters with uppercase, lowercase, a number, and a special character." required><small class="field-live-error" id="confirm_error" aria-live="polite"></small><button class="password-toggle" type="button" data-toggle-password="confirm" aria-label="Show confirm password" aria-pressed="false">Show</button></div></div>
       </div>
       <button class="btn auth-submit" id="register-submit" type="submit" disabled>Create my account</button><p class="small muted" id="register-status" aria-live="polite">Complete all fields with valid information to enable registration.</p>
     </form>
@@ -90,6 +42,14 @@
 </div>
 <script>
 (() => {
+  ['full_name', 'department', 'course'].forEach(id => {
+    const field = document.getElementById(id);
+    if (!field) return;
+    field.addEventListener('input', () => {
+      field.value = field.value.replace(/[0-9_]/g, '').replace(/\\s{2,}/g, ' ');
+    });
+    field.addEventListener('blur', () => { field.value = field.value.trim().replace(/\\s{2,}/g, ' '); });
+  });
   const form = document.querySelector('.auth-panel form');
   if (!form) return;
   const submit = document.getElementById('register-submit');
@@ -104,7 +64,7 @@
     email: 'Enter a valid email address without spaces. Numbers are allowed.',
     username: 'Use 3–30 letters, numbers, dots, underscores, or hyphens.',
     school_id: 'Use 2–30 letters or numbers, with hyphens allowed.',
-    password: 'Password must contain at least 8 characters.',
+    password: 'Use 10+ characters with uppercase, lowercase, a number, and a special character.',
     confirm: 'Passwords must match.'
   };
   const touched = new Set();

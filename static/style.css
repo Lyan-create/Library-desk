@@ -434,3 +434,30 @@ html,body{width:100%;max-width:100%;overflow-x:hidden}
 
 /* Help Center footer link */
 .login-help a{color:#a52d5a;font-weight:800;text-decoration:none}.login-help a:hover{text-decoration:underline}.login-help span{display:inline-block;margin-top:.2rem;font-weight:600;font-size:.68rem;color:#927d88}
+
+
+/* Help Center, support console, and data-entry forms: responsive phone layout */
+.help-form, .support-conversation { min-width: 0; }
+.page-head, .page-head > div { min-width: 0; }
+.page-head h1, .page-head p, .card p, .muted { overflow-wrap: anywhere; }
+input, select, textarea, button { max-width: 100%; }
+textarea { width: 100%; resize: vertical; }
+.field input, .field select, .field textarea { min-width: 0; width: 100%; }
+.table-wrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 700px) {
+  .main { width: 100%; min-width: 0; padding: 1rem .7rem 2rem; }
+  .wrap { width: 100%; min-width: 0; }
+  .page-head { align-items: flex-start; flex-wrap: wrap; gap: .65rem; }
+  .page-head h1 { font-size: clamp(1.35rem, 6vw, 1.9rem); line-height: 1.2; }
+  .cols, .grid-2, .kpis { grid-template-columns: minmax(0, 1fr) !important; }
+  .card.pad, .panel { padding: 1rem; }
+  .field { min-width: 0; }
+  .field input, .field select, .field textarea,
+  input, select, textarea { font-size: 16px; }
+  .btn { min-height: 42px; white-space: normal; }
+  .actions { flex-wrap: wrap; }
+  .table-wrap table { min-width: 680px; }
+  .auth-wrap { padding: .8rem; }
+  .auth-panel { width: 100%; max-width: 100% !important; }
+  .support-ticket-message, .ticket-message { overflow-wrap: anywhere; word-break: break-word; }
+}

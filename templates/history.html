@@ -4,6 +4,16 @@
 {% block content %}
 <div class="page-head"><h1>Borrowing history</h1>
   {% if total_fines %}<span class="badge b-overdue">Total late fines: {{ currency }}{{ '%.2f'|format(total_fines) }}</span>{% endif %}</div>
+<section class="card pad" style="margin:.75rem 0 1rem">
+  <h3>How to return a borrowed book</h3>
+  <ol>
+    <li>Bring the book to the library circulation or borrowing desk before or on its due date.</li>
+    <li>Show the QR code for that loan from your borrowing confirmation or the loan details in Library Desk.</li>
+    <li>Hand the book to the librarian. Staff will inspect it and record the return in the system.</li>
+    <li>Check this History page or your Notifications to confirm the status changes to Returned.</li>
+  </ol>
+  <p class="small muted">Do not mark a book as returned yourself. The return is recorded by library staff after they receive the physical book.</p>
+</section>
 <h2 style="margin-top:.5rem">Loans</h2>
 {% if loans %}
 <div class="table-wrap"><table>
