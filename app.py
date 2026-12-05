@@ -1144,9 +1144,37 @@ def send_reminder(loan_id):
 @require_login
 @require_role(*STAFF)
 def staff_reminders():
-    active = db.table("loans").select("*, books(title), users(full_name,school_id,email)").eq("status", "Borrowed").order("due_date").execute().data or []
-    items = [enrich(x) for x in active]
-    return render_template("staff_reminders.html", items=[x for x in items if x["days_left"] <= REMIND_DAYS])
+    # Include both book loans and equipment loans. The dashboard already counts
+    # overdue equipment separately, so this page must show those same records.
+    book_rows = db.table("loans").select("*, books(title), users(full_name,school_id,email)").eq("status", "Borrowed").order("due_date").execute().data or []
+    items = []
+    for row in book_rows:
+        loan = enrich(row)
+        if loan["days_left"] <= REMIND_DAYS:
+            loan["reminder_kind"] = "book"
+            loan["item_name"] = (loan.get("books") or {}).get("title") or "Book"
+            items.append(loan)
+
+    equipment_rows = db.table("equipment_loans").select("*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,email)").eq("status", "Borrowed").order("due_date").execute().data or []
+    today = date.today()
+    for row in equipment_rows:
+        try:
+            due = date.fromisoformat(row["due_date"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        days_left = (due - today).days
+        if days_left <= REMIND_DAYS:
+            equipment = row.get("equipment") or {}
+            label = " ".join(str(equipment.get(k) or "") for k in ("brand", "model", "asset_tag")).strip()
+            row["reminder_kind"] = "equipment"
+            row["item_name"] = label or equipment.get("equipment_type") or "Equipment"
+            row["days_left"] = days_left
+            row["is_overdue"] = days_left < 0
+            row["late_days"] = max(-days_left, 0)
+            items.append(row)
+
+    items.sort(key=lambda x: x.get("due_date") or "")
+    return render_template("staff_reminders.html", items=items)
 
 @app.route("/staff/care-reminders", methods=["GET", "POST"])
 @require_login
@@ -1298,29 +1326,31 @@ def edit_user(uid):
 @require_login
 @require_role("Admin")
 def delete_user(uid):
-    """Permanently revoke an account while retaining linked library history.
+    # Account deletion is self-service only. Keep this route blocked for old links/forms.
+    abort(403)
 
-    Loan/reservation tables use NOT NULL foreign keys to users, so the user row
-    is anonymized instead of physically removed. Credentials and personal data
-    are replaced, making the account unusable while preserving audit records.
+
+@app.route("/account/delete", methods=["POST"])
+@require_login
+def delete_my_account():
+    """Anonymize the signed-in member while retaining all linked library records.
+
+    The users row remains as a tombstone so foreign-key references in loans,
+    reservations, equipment records, and support tickets remain valid.
     """
-    if uid == session.get("user_id"):
-        flash("You cannot delete your own administrator account.", "danger")
-        return redirect(url_for("manage_users"))
-
-    target = get_one("users", uid)
-    if not target:
-        flash("The account was not found.", "warning")
-        return redirect(url_for("manage_users"))
-
-    if target.get("role") == "Admin":
+    uid = session.get("user_id")
+    password = request.form.get("password", "")
+    user = get_one("users", uid)
+    if not user or not password or not check_password_hash(user.get("password_hash", ""), password):
+        flash("Your current password was not correct. Your account was not changed.", "danger")
+        return redirect(url_for("dashboard"))
+    if user.get("role") == "Admin":
         active_admins = db.table("users").select("id").eq("role", "Admin").eq("is_active", True).execute().data or []
-        if target.get("is_active", True) and len(active_admins) <= 1:
-            flash("You cannot delete the last active administrator. Create another admin first.", "danger")
-            return redirect(url_for("manage_users"))
+        if user.get("is_active", True) and len(active_admins) <= 1:
+            flash("The last active administrator cannot delete their own account. Add another administrator first.", "danger")
+            return redirect(url_for("dashboard"))
 
-    # Unique, unusable replacement credentials; no original personal details remain.
-    marker = secrets.token_hex(6)
+    marker = secrets.token_hex(8)
     replacement = {
         "full_name": "Deleted User",
         "username": f"deleted-{uid}-{marker}",
@@ -1333,16 +1363,14 @@ def delete_user(uid):
     }
     try:
         db.table("users").update(replacement).eq("id", uid).execute()
-        # Notifications are not borrowing history and may contain personal data.
-        try:
-            db.table("notifications").delete().eq("user_id", uid).execute()
-        except Exception:
-            app.logger.exception("Account %s was anonymized, but its notifications could not be cleared", uid)
-        flash("Account permanently removed. Borrowing and reservation history has been retained under Deleted User.", "success")
     except Exception:
-        app.logger.exception("Could not permanently remove account %s", uid)
-        flash("Could not delete this account. No changes were confirmed; check the server log.", "danger")
-    return redirect(url_for("manage_users"))
+        app.logger.exception("Could not anonymize account %s", uid)
+        flash("We could not delete your account. No changes were confirmed; please contact the library.", "danger")
+        return redirect(url_for("dashboard"))
+
+    session.clear()
+    flash("Your account has been deleted. Your library activity records have been retained.", "success")
+    return redirect(url_for("login"))
 
 
 @app.route("/staff/users/<int:uid>/toggle", methods=["POST"])
@@ -1639,11 +1667,11 @@ def remind_equipment(loan_id):
         flash("Equipment reminder sent.", "success")
     else:
         flash("No active equipment loan found.", "warning")
-    return redirect(url_for("manage_equipment_requests"))
+    return redirect(request.referrer or url_for("staff_reminders"))
 
 
 if __name__ == "__main__":
-   app.run(host="0.0.0.0", port=5000, debug=os.getenv("FLASK_DEBUG", "0") == "1")
+    app.run(debug=os.getenv("FLASK_DEBUG", "0") == "1")
 
 
 

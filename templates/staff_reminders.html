@@ -1,16 +1,21 @@
 {% extends "base.html" %}
 {% from "_macros.html" import post_button %}
-{% block title %}Reminders{% endblock %}
+{% block title %}Return reminders{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Return reminders</h1></div>
-<p class="muted">Loans that are overdue or due within 3 days. Members also see these on their dashboard automatically. Send a reminder to add a notification to their account.</p>
+<p class="muted">Books and equipment that are overdue or due within 3 days. Members also see reminders on their dashboard. Send a reminder to add a notification to their account.</p>
 {% if items %}
 <div class="table-wrap"><table>
-  <thead><tr><th>Member</th><th>Email</th><th>Book</th><th>Due</th><th>Status</th><th></th></tr></thead>
+  <thead><tr><th>Member</th><th>Email</th><th>Borrowed item</th><th>Due</th><th>Status</th><th></th></tr></thead>
   <tbody>{% for l in items %}
-    <tr><td>{{ l.users.full_name }}<br><span class="small muted">{{ l.users.school_id }}</span></td><td class="small">{{ l.users.email }}</td><td>{{ l.books.title }}</td><td>{{ l.due_date }}</td>
+    <tr>
+      <td>{{ (l.users or {}).get('full_name') or 'Deleted User' }}<br><span class="small muted">{{ (l.users or {}).get('school_id') or 'Historical account' }}</span></td>
+      <td class="small">{{ (l.users or {}).get('email') or '—' }}</td>
+      <td>{{ l.item_name }} <span class="small muted">({{ 'Laptop/equipment' if l.reminder_kind == 'equipment' else 'Book' }})</span></td>
+      <td>{{ l.due_date }}</td>
       <td>{% if l.is_overdue %}<span class="badge b-overdue">{{ l.late_days }} days late</span>{% elif l.days_left == 0 %}<span class="badge b-approved">Due today</span>{% else %}<span class="badge b-approved">Due in {{ l.days_left }} days</span>{% endif %}</td>
-      <td class="actions">{{ post_button(url_for('send_reminder', loan_id=l.id), 'Send reminder') }}</td></tr>
+      <td class="actions">{% if l.reminder_kind == 'equipment' %}{{ post_button(url_for('remind_equipment', loan_id=l.id), 'Send reminder') }}{% else %}{{ post_button(url_for('send_reminder', loan_id=l.id), 'Send reminder') }}{% endif %}</td>
+    </tr>
   {% endfor %}</tbody></table></div>
 {% else %}<div class="empty">Nothing is due soon or overdue.</div>{% endif %}
 {% endblock %}
