@@ -1,15 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import badge, post_button, slip with context %}
-{% block title %}Dashboard
-<section class="member-section" style="margin-top:24px">
-  <div class="member-section-heading"><div><span class="member-kicker">ACCOUNT SETTINGS</span><h2>Delete your account</h2><p>You can request deletion of your own account. Your borrowing history, reservations, support tickets, and library records will be retained for library records, with your profile anonymized.</p></div></div>
-  <form method="post" action="{{ url_for('delete_my_account') }}" class="panel" onsubmit="return confirm('Delete your account? You will be signed out and will no longer be able to log in. Your library records will be retained. This cannot be undone.');">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="field"><label for="delete_password">Confirm your current password</label><input id="delete_password" name="password" type="password" autocomplete="current-password" required></div>
-    <button class="btn danger" type="submit">Delete my account</button>
-  </form>
-</section>
-{% endblock %}
+{% block title %}Dashboard{% endblock %}
 {% block content %}
 <section class="member-welcome">
   <div class="member-welcome-copy">
