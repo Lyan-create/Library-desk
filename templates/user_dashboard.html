@@ -13,6 +13,16 @@
   <div class="member-welcome-art" aria-hidden="true"><div class="member-art-circle"><span>📚</span></div><div class="member-art-note">Your next great read<br><strong>starts here.</strong></div></div>
 </section>
 
+{% if book_care_reminders or equipment_care_reminders %}
+<section class="member-section" aria-label="Item care reminders">
+  <div class="member-section-heading"><div><span class="member-kicker">PLEASE TAKE CARE</span><h2>Item care reminders</h2><p>Keep borrowed library items safe and in good condition.</p></div></div>
+  <div class="grid-two">
+    {% if book_care_reminders %}<article class="card pad"><h3>📚 Book care</h3>{% for reminder in book_care_reminders %}<div class="notice-item"><strong>{{ reminder.title }}</strong><p>{{ reminder.message }}</p></div>{% endfor %}</article>{% endif %}
+    {% if equipment_care_reminders %}<article class="card pad"><h3>💻 Laptop & equipment care</h3>{% for reminder in equipment_care_reminders %}<div class="notice-item"><strong>{{ reminder.title }}</strong><p>{{ reminder.message }}</p></div>{% endfor %}</article>{% endif %}
+  </div>
+</section>
+{% endif %}
+
 <section class="member-stats" aria-label="Borrowing summary">
   <article class="member-stat"><span class="member-stat-icon pink">▤</span><div><span>Currently borrowed</span><strong>{{ active|length }}</strong><small>of {{ max_active }} book limit</small></div></article>
   <article class="member-stat"><span class="member-stat-icon blue">◷</span><div><span>Open reservations</span><strong>{{ reservations|length }}</strong><small>Requests awaiting collection or review</small></div></article>

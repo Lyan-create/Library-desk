@@ -868,8 +868,11 @@ def dashboard():
     notes = db.table("notifications").select("*").eq("user_id", uid).eq("is_read", False).order("created_at", desc=True).execute().data or []
     overdue = [x for x in active if x["is_overdue"]]
     due_soon = [x for x in active if not x["is_overdue"] and x["days_left"] <= REMIND_DAYS]
+    book_care_reminders = db.table("item_care_reminders").select("title,message").eq("is_active", True).in_("item_type", ["Books", "Both"]).order("created_at").execute().data or []
+    equipment_care_reminders = db.table("item_care_reminders").select("title,message").eq("is_active", True).in_("item_type", ["Laptops", "Both"]).order("created_at").execute().data or []
     return render_template("user_dashboard.html", active=active, reservations=reservations, notes=notes,
-                            overdue=overdue, due_soon=due_soon, fines=sum(x["fine"] for x in overdue))
+                            overdue=overdue, due_soon=due_soon, fines=sum(x["fine"] for x in overdue),
+                            book_care_reminders=book_care_reminders, equipment_care_reminders=equipment_care_reminders)
 
           
 # ---------- catalogue & reservations (members) ----------
@@ -973,8 +976,9 @@ def history():
     uid = session["user_id"]
     loans = [enrich(x) for x in db.table("loans").select("*, books(title,author)").eq("user_id", uid).order("created_at", desc=True).execute().data or []]
     reservations = db.table("reservations").select("*, books(title)").eq("user_id", uid).order("created_at", desc=True).execute().data or []
+    book_care_reminders = db.table("item_care_reminders").select("title,message").eq("is_active", True).in_("item_type", ["Books", "Both"]).order("created_at").execute().data or []
     return render_template("history.html", loans=loans, reservations=reservations,
-                           total_fines=sum(x["fine"] for x in loans))
+                           total_fines=sum(x["fine"] for x in loans), book_care_reminders=book_care_reminders)
 
 @app.route("/notifications")
 @require_login
@@ -1499,7 +1503,8 @@ def equipment_history():
     uid = session["user_id"]
     reservations = db.table("equipment_reservations").select("*, equipment(asset_tag,equipment_type,brand,model)").eq("user_id", uid).order("created_at", desc=True).execute().data or []
     loans = db.table("equipment_loans").select("*, equipment(asset_tag,equipment_type,brand,model)").eq("user_id", uid).order("created_at", desc=True).execute().data or []
-    return render_template("equipment_history.html", reservations=reservations, loans=loans)
+    equipment_care_reminders = db.table("item_care_reminders").select("title,message").eq("is_active", True).in_("item_type", ["Laptops", "Both"]).order("created_at").execute().data or []
+    return render_template("equipment_history.html", reservations=reservations, loans=loans, equipment_care_reminders=equipment_care_reminders)
 
 @app.route("/staff/equipment", methods=["GET", "POST"])
 @require_login

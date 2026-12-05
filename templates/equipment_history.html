@@ -3,6 +3,7 @@
 {% block title %}Equipment history{% endblock %}
 {% block content %}
 <div class="page-head"><div><h1>My equipment activity</h1><p class="muted">Track your laptop and equipment requests, loans, and returns.</p></div><a class="btn" href="{{ url_for('equipment_catalog') }}">Browse equipment</a></div>
+{% if equipment_care_reminders %}<section class="card pad" style="margin:.75rem 0 1rem"><h3>💻 Laptop & equipment care reminders</h3><p class="small muted">Please follow these instructions while using borrowed equipment.</p>{% for reminder in equipment_care_reminders %}<p><strong>{{ reminder.title }}</strong><br>{{ reminder.message }}</p>{% endfor %}</section>{% endif %}
 <h2>Requests</h2>
 {% if reservations %}<div class="table-wrap"><table><thead><tr><th>Equipment</th><th>Pickup</th><th>Requested return</th><th>Status</th></tr></thead><tbody>
 {% for r in reservations %}<tr><td><strong>{{ r.equipment.brand }} {{ r.equipment.model }}</strong><br><span class="muted small">{{ r.equipment.asset_tag }}</span></td><td>{{ r.pickup_date }}</td><td>{{ r.requested_return_date }}</td><td>{{ badge(r.status) }}</td></tr>{% endfor %}

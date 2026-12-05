@@ -14,6 +14,7 @@
   </ol>
   <p class="small muted">Do not mark a book as returned yourself. The return is recorded by library staff after they receive the physical book.</p>
 </section>
+{% if book_care_reminders %}<section class="card pad" style="margin:.75rem 0 1rem"><h3>📚 Book care reminders</h3><p class="small muted">Please follow these instructions while using borrowed books.</p>{% for reminder in book_care_reminders %}<p><strong>{{ reminder.title }}</strong><br>{{ reminder.message }}</p>{% endfor %}</section>{% endif %}
 <h2 style="margin-top:.5rem">Loans</h2>
 {% if loans %}
 <div class="table-wrap"><table>
