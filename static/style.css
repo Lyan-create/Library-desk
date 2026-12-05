@@ -489,3 +489,17 @@ textarea { width: 100%; resize: vertical; }
 .help-form form,.help-form .field{min-width:0}.help-form textarea{display:block;width:100%;min-height:120px;resize:vertical}
 .help-page-head{align-items:center}.help-back{flex:none}
 @media(max-width:640px){.help-page-head{align-items:flex-start;gap:.75rem}.help-page-head>div{min-width:0;flex:1}.help-back{height:36px;padding:0 .65rem;font-size:.78rem}.help-topics{grid-template-columns:1fr;gap:.7rem}.help-form,.help-faq{padding:1rem;margin-top:.75rem}.help-form .grid-2{grid-template-columns:minmax(0,1fr)}.help-form input,.help-form select{min-width:0}.help-form textarea{min-height:135px}.help-form button[type=submit]{width:100%;white-space:normal;height:auto;min-height:42px}}
+
+
+/* White surfaces for Help Center and account registration, independent of saved theme */
+.help-center-page{background:#fff!important;color:#172033!important;padding:1.25rem;border-radius:16px}
+.help-center-page .card,.help-center-page .panel{background:#fff!important;color:#172033!important;border:1px solid #e2e8f0!important;box-shadow:0 2px 10px rgba(15,23,42,.05)!important}
+.help-center-page h1,.help-center-page h2,.help-center-page h3,.help-center-page label,.help-center-page summary{color:#172033!important}
+.help-center-page .muted,.help-center-page .small{color:#64748b!important}
+.help-center-page input,.help-center-page select,.help-center-page textarea{background:#fff!important;color:#172033!important;border-color:#cbd5e1!important}
+.auth-wrap{background:#fff!important;color:#172033!important;padding:1.25rem;border-radius:16px}
+.auth-wrap .auth-intro h1,.auth-wrap .auth-panel-title,.auth-wrap label{color:#172033!important}
+.auth-wrap .auth-intro p,.auth-wrap .muted{color:#64748b!important}
+.auth-wrap .auth-panel{background:#fff!important;color:#172033!important;border:1px solid #e2e8f0!important;box-shadow:0 2px 12px rgba(15,23,42,.07)!important}
+.auth-wrap input,.auth-wrap select,.auth-wrap textarea{background:#fff!important;color:#172033!important;border-color:#cbd5e1!important}
+@media(max-width:700px){.help-center-page,.auth-wrap{padding:.75rem!important;border-radius:12px}}

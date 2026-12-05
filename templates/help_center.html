@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Help Center{% endblock %}
 {% block content %}
+<div class="help-center-page">
 <div class="page-head help-page-head"><div><p class="eyebrow">LIBRARY DESK SUPPORT</p><h1>How can we help?</h1><p class="muted">Browse common help topics or send a message to our Support team. You do not need to log in.</p></div><a class="btn ghost help-back" href="{{ url_for('dashboard') if session.get('user_id') else url_for('home') }}">← Back</a></div>
 <div class="cols help-topics">
 <section class="card pad"><h2>Account and login help</h2><p class="muted">Get help with registration, forgotten passwords, and account access.</p></section>
@@ -15,4 +16,5 @@
 </div><div class="field"><label for="message">Describe your concern</label><textarea id="message" name="message" rows="5" maxlength="4000" required placeholder="Tell us what happened and how we can help..."></textarea></div>
 <button class="btn" type="submit">Submit support request</button></form></section>
 <section class="card pad help-faq"><h2>Frequently asked questions</h2><details><summary>How do I reset my password?</summary><p>Use “Forgot password?” on the login page and follow the link sent to your registered email.</p></details><details><summary>How do I borrow a book or laptop?</summary><p>Log in, select the item, and submit a reservation request. The library staff will review it.</p></details><details><summary>How do I check my request?</summary><p>After submitting a concern, open the secure tracking link sent to your email. The link verifies your email and is valid for 30 days.</p></details></section>
+</div>
 {% endblock %}
