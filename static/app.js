@@ -51,6 +51,34 @@
   if (sc) sc.addEventListener('click', function () { nav(false); if (nt) { nt.setAttribute('aria-expanded', 'false'); nt.setAttribute('aria-label', 'Open navigation menu'); } });
   d.addEventListener('keydown', function (e) { if (e.key === 'Escape') nav(false); });
 
+  // Auto-dismiss temporary Flask flash messages for every account role.
+  // Persistent dashboard alerts and the Notifications inbox are intentionally untouched.
+  d.querySelectorAll('.flash').forEach(function (notice) {
+    notice.setAttribute('role', 'status');
+    notice.style.transition = 'opacity .25s ease, transform .25s ease';
+    notice.style.position = 'relative';
+    var close = d.createElement('button');
+    close.type = 'button';
+    close.className = 'flash-dismiss';
+    close.textContent = '×';
+    close.setAttribute('aria-label', 'Dismiss notification');
+    close.style.cssText = 'float:right;border:0;background:transparent;color:inherit;font:inherit;font-size:1.25rem;line-height:1;cursor:pointer;margin-left:1rem;padding:0 .2rem';
+    notice.appendChild(close);
+    var timer;
+    function dismiss() {
+      if (!notice.isConnected) return;
+      notice.style.opacity = '0';
+      notice.style.transform = 'translateY(-4px)';
+      window.setTimeout(function () { if (notice.parentNode) notice.parentNode.removeChild(notice); }, 260);
+    }
+    close.addEventListener('click', dismiss);
+    timer = window.setTimeout(dismiss, /danger|error/i.test(notice.className) ? 10000 : 6000);
+    notice.addEventListener('mouseenter', function () { window.clearTimeout(timer); });
+    notice.addEventListener('mouseleave', function () { timer = window.setTimeout(dismiss, 2500); });
+    notice.addEventListener('focusin', function () { window.clearTimeout(timer); });
+    notice.addEventListener('focusout', function () { timer = window.setTimeout(dismiss, 2500); });
+  });
+
   // label table cells so rows can stack as cards on phones
   d.querySelectorAll('.table-wrap table').forEach(function (t) {
     var h = [].map.call(t.querySelectorAll('thead th'), function (x) { return x.textContent.trim(); });
