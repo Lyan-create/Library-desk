@@ -42,6 +42,7 @@
   <nav class="nav">
     {% if session.role == 'Support' %}
       {{ link('support_dashboard', 'Support Dashboard', 'dash') }}
+      {{ link('support_reminders', 'Staff reminders', 'bell') }}
       {{ link('help_center', 'Help Center', 'inbox') }}
     {% elif session.role in member_roles %}
       {{ link('dashboard', 'Dashboard', 'dash') }}
@@ -63,9 +64,10 @@
       {{ link('manage_equipment', 'Equipment Inventory', 'laptop') }}
       {{ link('manage_equipment_requests', 'Equipment Requests', 'inbox') }}
       <p class="nav-h">Tools</p>
-      {{ link('staff_reminders', 'Reminders', 'bell') }}
+      {{ link('staff_reminders', 'Return reminders', 'bell') }}
+      {{ link('care_reminders', 'Item care reminders', 'alert') }}
       {{ link('verify', 'Verify QR', 'qr') }}
-      {{ link('help_center', 'Help Center', 'inbox') }}
+      {% if session.role != 'Admin' %}{{ link('help_center', 'Help Center', 'inbox') }}{% endif %}
       {% if session.role == 'Admin' %}
         <p class="nav-h">Administration</p>
         {{ link('manage_users', 'Staff Accounts', 'users') }}
@@ -90,7 +92,7 @@
       'history':'history', 'equipment_history':'history', 'notifications':'bell',
       'manage_reservations':'clipboard', 'manage_books':'package',
       'manage_equipment':'laptop', 'manage_equipment_requests':'inbox',
-      'staff_reminders':'bell', 'verify':'qr', 'manage_users':'users',
+      'staff_reminders':'bell', 'care_reminders':'alert', 'verify':'qr', 'manage_users':'users',
       'reserve':'book', 'reserve_equipment':'laptop',
       'loan_qr':'qr', 'equipment_qr':'qr', 'edit_user':'library'
     } %}

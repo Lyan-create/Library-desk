@@ -5,6 +5,7 @@
 <div class="narrow panel"><a href="{{ url_for('equipment_catalog') }}" class="small">← Back to equipment</a><h1 style="margin-top:1rem">Borrowing request</h1>
 <p class="muted">{{ item.brand }} {{ item.model }} · {{ item.asset_tag }}</p>
 {% if item.specifications %}{{ specs(item.specifications) }}{% endif %}
+{% if care_reminders %}<section class="alert" aria-label="Laptop care reminders"><strong>Care reminders for borrowed laptops</strong><ul>{% for reminder in care_reminders %}<li><strong>{{ reminder.title }}:</strong> {{ reminder.message }}</li>{% endfor %}</ul></section>{% endif %}
 <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
  <div class="field"><label for="pickup_date">Preferred pickup date</label><input id="pickup_date" type="date" name="pickup_date" min="{{ today }}" max="{{ max_pickup }}" required></div>
  <div class="field"><label for="requested_return_date">Expected return date</label><input id="requested_return_date" type="date" name="requested_return_date" readonly required><p class="hint">Standard borrowing period: 7 days after your selected pickup date. The return date is calculated automatically.</p></div>

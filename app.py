@@ -629,7 +629,7 @@ def help_center():
                 ticket_number = make_ticket_number()
                 result = db.table("support_tickets").insert({
                     "ticket_number": ticket_number, "full_name": name, "email": email,
-                    "category": category, "message": message, "status": "Pending",
+                    "category": category, "message": message, "status": "Waiting",
                     "access_token_hash": token_hash,
                     "access_expires_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
                 }).execute()
@@ -654,13 +654,13 @@ def help_center():
                 except Exception:
                     app.logger.exception("Ticket %s was saved, but Support staff notifications failed.", ticket_number)
                 sent = send_email(email, f"Library Desk support ticket {ticket_number}",
-                    f"Hello {name},\n\nYour concern has been received.\nTicket number: {ticket_number}\n\n"
+                    f"Hello {name},\n\nYour concern has been received.\nQueue number: Q{ticket.get("queue_number", 0):03d}\nTicket number: {ticket_number}\n\n"
                     f"Use this secure link to view your ticket and Support replies (valid for 30 days):\n{tracking_link}\n\n"
                     "Keep this email private. If you did not submit this request, you can ignore it.\n\nLibrary Desk Support")
                 if sent:
-                    return render_template("help_submitted.html", ticket_number=ticket_number, email=email, email_sent=True)
+                    return render_template("help_submitted.html", ticket_number=ticket_number, queue_number=ticket.get("queue_number", 0), email=email, email_sent=True)
                 app.logger.error("Support ticket %s was saved but its tracking email could not be sent", ticket_number)
-                return render_template("help_submitted.html", ticket_number=ticket_number, email=email, email_sent=False)
+                return render_template("help_submitted.html", ticket_number=ticket_number, queue_number=ticket.get("queue_number", 0), email=email, email_sent=False)
             except Exception:
                 app.logger.exception("Could not create a public Help Center ticket")
                 flash("We could not submit your request right now. Please try again later.", "danger")
@@ -683,15 +683,25 @@ def track_ticket(token):
     except (ValueError, TypeError, KeyError):
         abort(404)
     replies = db.table("support_replies").select("message,created_at,author_role").eq("ticket_id", ticket["id"]).order("created_at").execute().data or []
-    return render_template("ticket_tracking.html", ticket=ticket, replies=replies)
+    if ticket.get("status") != "Completed":
+        earlier = db.table("support_tickets").select("id").neq("status", "Completed").lt("created_at", ticket.get("created_at")).execute().data or []
+        queue_position = len(earlier) + 1
+    else:
+        queue_position = None
+    return render_template("ticket_tracking.html", ticket=ticket, replies=replies, queue_position=queue_position)
 
 @app.route("/support/tickets")
 @require_login
 @require_role("Support")
 def support_dashboard():
-    tickets = db.table("support_tickets").select("id,ticket_number,full_name,email,category,status,created_at").order("created_at", desc=True).execute().data or []
-    counts = {status: sum(1 for t in tickets if t.get("status") == status) for status in ("Pending", "In Progress", "Resolved")}
-    return render_template("support_dashboard.html", tickets=tickets, counts=counts)
+    tickets = db.table("support_tickets").select("id,ticket_number,queue_number,full_name,email,category,status,created_at").order("created_at", desc=True).execute().data or []
+    active_queue = sorted([t for t in tickets if t.get("status") != "Completed"], key=lambda t: t.get("created_at") or "")
+    positions = {t["id"]: index + 1 for index, t in enumerate(active_queue)}
+    for ticket in tickets:
+        ticket["queue_position"] = positions.get(ticket["id"])
+    tickets.sort(key=lambda t: (t.get("status") == "Completed", t.get("created_at") or ""))
+    counts = {status: sum(1 for t in tickets if t.get("status") == status) for status in ("Waiting", "Now Serving", "Completed")}
+    return render_template("support_dashboard.html", tickets=tickets, counts=counts, positions=positions)
 
 @app.route("/support/ticket/<int:ticket_id>", methods=["GET", "POST"])
 @require_login
@@ -721,7 +731,7 @@ def support_ticket_detail(ticket_id):
                     flash("Could not save the reply. Please try again.", "danger")
         elif action == "status":
             status = request.form.get("status")
-            if status not in ("Pending", "In Progress", "Resolved"):
+            if status not in ("Waiting", "Now Serving", "Completed"):
                 flash("Choose a valid ticket status.", "danger")
             else:
                 db.table("support_tickets").update({"status": status}).eq("id", ticket_id).execute()
@@ -732,7 +742,41 @@ def support_ticket_detail(ticket_id):
                 flash("Ticket status updated and user notified." if sent else "Ticket status updated. The status email could not be sent.", "success" if sent else "warning")
         return redirect(url_for("support_ticket_detail", ticket_id=ticket_id))
     replies = db.table("support_replies").select("*").eq("ticket_id", ticket_id).order("created_at").execute().data or []
-    return render_template("support_ticket_detail.html", ticket=ticket, replies=replies)
+    if ticket.get("status") != "Completed":
+        earlier = db.table("support_tickets").select("id").neq("status", "Completed").lt("created_at", ticket.get("created_at")).execute().data or []
+        queue_position = len(earlier) + 1
+    else:
+        queue_position = None
+    return render_template("support_ticket_detail.html", ticket=ticket, replies=replies, queue_position=queue_position)
+
+
+@app.route("/support/reminders", methods=["GET", "POST"])
+@require_login
+@require_role("Support")
+def support_reminders():
+    if request.method == "POST":
+        title = request.form.get("title", "").strip()
+        note = request.form.get("note", "").strip()
+        due_date = request.form.get("due_date", "").strip() or None
+        if not title or len(title) > 160 or len(note) > 2000:
+            flash("Enter a reminder title (maximum 160 characters) and a note (maximum 2,000 characters).", "danger")
+        else:
+            db.table("support_reminders").insert({
+                "title": title, "note": note, "due_date": due_date,
+                "is_done": False, "created_by": session.get("user_id")
+            }).execute()
+            flash("Reminder added.", "success")
+        return redirect(url_for("support_reminders"))
+    reminders = db.table("support_reminders").select("*").order("is_done").order("due_date").order("created_at", desc=True).execute().data or []
+    return render_template("support_reminders.html", reminders=reminders)
+
+@app.route("/support/reminders/<int:reminder_id>/done", methods=["POST"])
+@require_login
+@require_role("Support")
+def complete_support_reminder(reminder_id):
+    db.table("support_reminders").update({"is_done": True}).eq("id", reminder_id).execute()
+    flash("Reminder marked as taken care of.", "success")
+    return redirect(url_for("support_reminders"))
 
 
 @app.route("/scheduled-reminders", methods=["POST"])
@@ -899,7 +943,8 @@ def reserve(book_id):
                 flash("Reservation submitted. A librarian will review it.", "success")
             return redirect(url_for("dashboard"))
 
-    return render_template("reserve.html", book=book)
+    care_reminders = db.table("item_care_reminders").select("title,message").eq("is_active", True).in_("item_type", ["Books", "Both"]).order("created_at").execute().data or []
+    return render_template("reserve.html", book=book, care_reminders=care_reminders)
 
 
 @app.route("/reservation/<int:rid>/cancel", methods=["POST"])
@@ -1102,6 +1147,34 @@ def staff_reminders():
     active = db.table("loans").select("*, books(title), users(full_name,school_id,email)").eq("status", "Borrowed").order("due_date").execute().data or []
     items = [enrich(x) for x in active]
     return render_template("staff_reminders.html", items=[x for x in items if x["days_left"] <= REMIND_DAYS])
+
+@app.route("/staff/care-reminders", methods=["GET", "POST"])
+@require_login
+@require_role(*STAFF)
+def care_reminders():
+    if request.method == "POST":
+        item_type = request.form.get("item_type", "")
+        title = clean_text(request.form.get("title"), 120)
+        message = (request.form.get("message") or "").strip()
+        if item_type not in ("Books", "Laptops", "Both") or not title or not message or len(message) > 1000:
+            flash("Enter a title and care instructions, and choose which items they apply to.", "danger")
+        else:
+            db.table("item_care_reminders").insert({"item_type": item_type, "title": title, "message": message, "is_active": True}).execute()
+            flash("Care reminder saved. Members will see it when requesting an item.", "success")
+        return redirect(url_for("care_reminders"))
+    reminders = db.table("item_care_reminders").select("*").order("created_at", desc=True).execute().data or []
+    return render_template("care_reminders.html", reminders=reminders)
+
+@app.route("/staff/care-reminders/<int:reminder_id>/toggle", methods=["POST"])
+@require_login
+@require_role(*STAFF)
+def toggle_care_reminder(reminder_id):
+    reminder = get_one("item_care_reminders", reminder_id)
+    if not reminder:
+        abort(404)
+    db.table("item_care_reminders").update({"is_active": not reminder.get("is_active", True)}).eq("id", reminder_id).execute()
+    flash("Care reminder visibility updated.", "success")
+    return redirect(url_for("care_reminders"))
 
 @app.route("/staff/verify")
 @require_login
@@ -1372,7 +1445,8 @@ def reserve_equipment(eid):
                 print("Equipment request failed:", repr(e))
                 flash("Could not save your request because of a database problem. Please tell the library staff.", "danger")
 
-    return render_template("reserve_equipment.html", item=item)
+    care_reminders = db.table("item_care_reminders").select("title,message").eq("is_active", True).in_("item_type", ["Laptops", "Both"]).order("created_at").execute().data or []
+    return render_template("reserve_equipment.html", item=item, care_reminders=care_reminders)
 
 @app.route("/equipment/request/<int:rid>/cancel", methods=["POST"])
 @require_login
@@ -1569,7 +1643,7 @@ def remind_equipment(loan_id):
 
 
 if __name__ == "__main__":
-    app.run(debug=os.getenv("FLASK_DEBUG", "0") == "1")
+   app.run(host="0.0.0.0", port=5000, debug=os.getenv("FLASK_DEBUG", "0") == "1")
 
 
 

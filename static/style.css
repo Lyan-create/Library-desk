@@ -483,3 +483,9 @@ textarea { width: 100%; resize: vertical; }
   .auth-panel .field{width:100%;margin-bottom:.85rem}
   .auth-panel .password-wrap input{height:46px}
 }
+
+/* Help Center mobile layout */
+.help-form,.help-faq{width:100%;max-width:850px;margin:1rem auto 0;min-width:0}
+.help-form form,.help-form .field{min-width:0}.help-form textarea{display:block;width:100%;min-height:120px;resize:vertical}
+.help-page-head{align-items:center}.help-back{flex:none}
+@media(max-width:640px){.help-page-head{align-items:flex-start;gap:.75rem}.help-page-head>div{min-width:0;flex:1}.help-back{height:36px;padding:0 .65rem;font-size:.78rem}.help-topics{grid-template-columns:1fr;gap:.7rem}.help-form,.help-faq{padding:1rem;margin-top:.75rem}.help-form .grid-2{grid-template-columns:minmax(0,1fr)}.help-form input,.help-form select{min-width:0}.help-form textarea{min-height:135px}.help-form button[type=submit]{width:100%;white-space:normal;height:auto;min-height:42px}}

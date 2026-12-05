@@ -5,6 +5,7 @@
   <h1>Reserve a book</h1>
   <h3>{{ book.title }}</h3>
   <p class="muted small">{{ book.author }}. {{ book.available_copies }} available.</p>
+  {% if care_reminders %}<section class="alert" aria-label="Book care reminders"><strong>Care reminders for borrowed books</strong><ul>{% for reminder in care_reminders %}<li><strong>{{ reminder.title }}:</strong> {{ reminder.message }}</li>{% endfor %}</ul></section>{% endif %}
   <form method="post">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="field"><label for="pickup_date">Pickup date</label>
