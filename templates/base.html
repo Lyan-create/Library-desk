@@ -27,16 +27,7 @@
   <meta name="twitter:description" content="Campus library borrowing and account services.">
   <meta name="twitter:image" content="https://library-desk-szfs.onrender.com/static/images/mpc-logo.png">
 
-  <script>
-    try {
-      var t = localStorage.getItem('theme');
-      if (t) {
-        document.documentElement.dataset.theme = t;
-      }
-    } catch (e) {}
-  </script>
-
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/mpc-logo.png') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='images/mpc-logo.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 
@@ -79,7 +70,6 @@
     {% if session.role == 'Support' %}
       {{ link('support_dashboard', 'Support Dashboard', 'dash') }}
       {{ link('support_reminders', 'Staff reminders', 'bell') }}
-      {{ link('help_center', 'Help Center', 'inbox') }}
     {% elif session.role in member_roles %}
       {{ link('dashboard', 'Dashboard', 'dash') }}
       {{ link('books', 'Books', 'book') }}
@@ -88,7 +78,6 @@
       {{ link('history', 'Book history', 'history') }}
       {{ link('equipment_history', 'Equipment history', 'history') }}
       {{ link('notifications', 'Notifications', 'bell') }}
-      {{ link('help_center', 'Help Center', 'inbox') }}
     {% else %}
       <p class="nav-h">Overview</p>
       {{ link('dashboard', 'Dashboard', 'dash') }}
@@ -142,17 +131,6 @@
   <a class="link" href="{{ url_for('help_center') }}">Help Center</a>
   {% endif %}
 
-  <label class="sr-only" for="accent-picker">Choose website color</label>
-  <select id="accent-picker" class="accent-picker" aria-label="Choose website color" title="Personalize colors">
-    <option value="blue">Blue</option>
-    <option value="emerald">Emerald</option>
-    <option value="violet">Violet</option>
-    <option value="rose">Rose</option>
-    <option value="amber">Amber</option>
-    <option value="teal">Teal</option>
-  </select>
-
-  <button type="button" class="btn icon" id="theme-toggle" aria-label="Switch color theme">{{ icon('moon') }}{{ icon('sun') }}</button>
 </header>
 
 <main class="main">

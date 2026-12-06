@@ -1,3 +1,69 @@
 {% extends "base.html" %}
 {% block title %}Support Dashboard{% endblock %}
-{% block content %}<div class="page-head"><div><p class="eyebrow">LIBRARY DESK SUPPORT</p><h1>Support Dashboard</h1><p class="muted">Review concerns and help students and faculty.</p></div><div class="head-actions"><a class="btn ghost" href="{{ url_for('support_reminders') }}">Staff reminders</a><a class="btn ghost" href="{{ url_for('support_dashboard') }}">Refresh</a></div></div><div class="kpis"><div class="card pad"><p class="muted">Waiting</p><h2>{{ counts['Waiting'] }}</h2></div><div class="card pad"><p class="muted">Now Serving</p><h2>{{ counts['Now Serving'] }}</h2></div><div class="card pad"><p class="muted">Completed</p><h2>{{ counts['Completed'] }}</h2></div></div><section class="card" style="margin-top:1rem"><header class="card-h"><h2>Support queue</h2></header>{% if tickets %}<div class="table-wrap"><table><thead><tr><th>Queue #</th><th>Position</th><th>Name</th><th>Email</th><th>Concern</th><th>Status</th><th>Submitted</th><th></th></tr></thead><tbody>{% for t in tickets %}<tr><td><strong>{{ "Q%03d"|format(t.queue_number or 0) }}<div class="small muted">{{ t.ticket_number }}</div></strong></td><td>{% if t.queue_position %}#{{ t.queue_position }}{% else %}—{% endif %}</td><td>{{ t.full_name }}</td><td>{{ t.email }}</td><td>{{ t.category }}</td><td><span class="badge">{{ t.status }}</span></td><td>{{ t.created_at }}</td><td><a class="btn ghost sm" href="{{ url_for('support_ticket_detail', ticket_id=t.id) }}">Open</a></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class="empty">No support requests yet.</div>{% endif %}</section>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <p class="eyebrow">LIBRARY DESK SUPPORT</p>
+    <h1>Support Dashboard</h1>
+    <p class="muted">Review incoming concerns, respond to users, and close requests after resolving them.</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn ghost" href="{{ url_for('support_reminders') }}">Internal follow-ups</a>
+    <a class="btn ghost" href="{{ url_for('support_dashboard') }}">Refresh</a>
+  </div>
+</div>
+
+<p class="eyebrow">Request status</p>
+<div class="kpis support-kpis">
+  <a class="kpi blue" href="{{ url_for('support_dashboard', status='Waiting') }}">
+    <span class="kpi-ic">◷</span>
+    <span class="lbl">Waiting</span><b class="val">{{ counts['Waiting'] }}</b>
+    <span class="sub">New concerns to review</span>
+  </a>
+  <a class="kpi violet" href="{{ url_for('support_dashboard', status='Now Serving') }}">
+    <span class="kpi-ic">↻</span>
+    <span class="lbl">Now serving</span><b class="val">{{ counts['Now Serving'] }}</b>
+    <span class="sub">Requests being handled</span>
+  </a>
+  <a class="kpi green" href="{{ url_for('support_dashboard', status='Completed') }}">
+    <span class="kpi-ic">✓</span>
+    <span class="lbl">Completed</span><b class="val">{{ counts['Completed'] }}</b>
+    <span class="sub">Resolved concerns</span>
+  </a>
+</div>
+
+<section class="card support-queue-card">
+  <header class="card-h">
+    <div>
+      <h2>Support queue</h2>
+      <p class="small muted">{{ 'Showing ' ~ status_filter ~ ' requests' if status_filter else 'All incoming requests' }}</p>
+    </div>
+    {% if status_filter %}
+      <a class="btn ghost sm" href="{{ url_for('support_dashboard') }}">Show all</a>
+    {% endif %}
+  </header>
+  {% if tickets %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Queue #</th><th>Position</th><th>Name</th><th>Email</th><th>Concern</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead>
+        <tbody>
+        {% for t in tickets %}
+          <tr>
+            <td><strong>{{ "Q%03d"|format(t.queue_number or 0) }}</strong><div class="small muted">{{ t.ticket_number }}</div></td>
+            <td>{% if t.queue_position %}#{{ t.queue_position }}{% else %}—{% endif %}</td>
+            <td>{{ t.full_name }}</td>
+            <td>{{ t.email }}</td>
+            <td>{{ t.category }}</td>
+            <td><span class="badge">{{ t.status }}</span></td>
+            <td>{{ t.created_at }}</td>
+            <td><a class="btn ghost sm" href="{{ url_for('support_ticket_detail', ticket_id=t.id) }}">Review concern</a></td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="empty">{{ 'No requests have this status.' if status_filter else 'No support requests have been submitted yet.' }}</div>
+  {% endif %}
+</section>
+{% endblock %}

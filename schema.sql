@@ -8,10 +8,10 @@ ALTER TABLE public.users
  ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE,
  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 
--- Expand the existing role constraint so public registration can use Student and Faculty.
+-- Allow administrator-created accounts for all supported school and staff roles.
 ALTER TABLE public.users DROP CONSTRAINT IF EXISTS users_role_check;
 ALTER TABLE public.users ADD CONSTRAINT users_role_check
-    CHECK (role IN ('Admin','Librarian','Student','Faculty'));
+    CHECK (role IN ('Admin','Librarian','Support','Student','Faculty'));
 
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_unique ON public.users (lower(email)) WHERE email IS NOT NULL;
 

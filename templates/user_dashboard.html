@@ -24,9 +24,9 @@
 {% endif %}
 
 <section class="member-stats" aria-label="Borrowing summary">
-  <article class="member-stat"><span class="member-stat-icon pink">▤</span><div><span>Currently borrowed</span><strong>{{ active|length }}</strong><small>of {{ max_active }} book limit</small></div></article>
-  <article class="member-stat"><span class="member-stat-icon blue">◷</span><div><span>Open reservations</span><strong>{{ reservations|length }}</strong><small>Requests awaiting collection or review</small></div></article>
-  <article class="member-stat"><span class="member-stat-icon green">✓</span><div><span>Borrowing period</span><strong>{{ borrow_days }} days</strong><small>From the day you collect the item</small></div></article>
+  <a class="member-stat" href="#borrowed-items"><span class="member-stat-icon pink">▤</span><div><span>Currently borrowed</span><strong>{{ active|length }}</strong><small>of {{ max_active }} book limit</small></div></a>
+  <a class="member-stat" href="#open-reservations"><span class="member-stat-icon blue">◷</span><div><span>Open reservations</span><strong>{{ reservations|length }}</strong><small>Requests awaiting collection or review</small></div></a>
+  <a class="member-stat" href="{{ url_for('history') }}"><span class="member-stat-icon green">✓</span><div><span>Borrowing period</span><strong>{{ borrow_days }} days</strong><small>From the day you collect the item</small></div></a>
 </section>
 
 {% for l in overdue %}
@@ -36,13 +36,13 @@
   <div class="alert" role="alert"><strong>{{ l.books.title }} is due {% if l.days_left == 0 %}today{% elif l.days_left == 1 %}tomorrow{% else %}in {{ l.days_left }} days{% endif %}</strong> Return it by {{ l.due_date }} to avoid a fine of {{ currency }}{{ '%.2f'|format(fine_per_day) }} per day.</div>
 {% endfor %}
 
-<section class="member-section">
+<section class="member-section" id="borrowed-items">
   <div class="member-section-heading"><div><span class="member-kicker">YOUR LIBRARY</span><h2>Borrowed right now</h2><p>Items currently checked out under your account.</p></div><a href="{{ url_for('history') }}" class="member-text-link">View history →</a></div>
   {% if active %}<div class="slips member-slips">{% for l in active %}{{ slip(l) }}{% endfor %}</div>
   {% else %}<div class="member-empty"><span class="member-empty-icon">📖</span><strong>No borrowed books yet</strong><p>Explore the library collection and find something interesting to read.</p><a class="btn" href="{{ url_for('books') }}">Browse books</a></div>{% endif %}
 </section>
 
-<section class="member-section member-reservations">
+<section class="member-section member-reservations" id="open-reservations">
   <div class="member-section-heading"><div><span class="member-kicker">REQUEST TRACKER</span><h2>Open reservations</h2><p>Check the status of your book requests.</p></div></div>
   {% if reservations %}<div class="table-wrap member-table"><table><thead><tr><th>Book</th><th>Copies</th><th>Pickup date</th><th>Status</th><th></th></tr></thead><tbody>{% for r in reservations %}<tr><td><strong>{{ r.books.title }}</strong></td><td>{{ r.quantity }}</td><td>{{ r.pickup_date }}</td><td>{{ badge(r.status) }}{% if r.status == 'Approved' %}<span class="small muted"> Ready to collect</span>{% endif %}</td><td class="actions">{{ post_button(url_for('cancel_reservation', rid=r.id), 'Cancel', 'btn danger sm', 'Cancel this reservation?') }}</td></tr>{% endfor %}</tbody></table></div>
   {% else %}<div class="member-reservation-empty"><span>✓</span><div><strong>No open reservations</strong><p>Your active book requests will appear here.</p></div><a href="{{ url_for('books') }}">Find a book →</a></div>{% endif %}
@@ -55,7 +55,7 @@
   <div class="member-section-heading"><div><span class="member-kicker">ACCOUNT SETTINGS</span><h2>Delete your account</h2><p>You can request deletion of your own account. Your borrowing history, reservations, support tickets, and library records will be retained for library records, with your profile anonymized.</p></div></div>
   <form method="post" action="{{ url_for('delete_my_account') }}" class="panel" onsubmit="return confirm('Delete your account? You will be signed out and will no longer be able to log in. Your library records will be retained. This cannot be undone.');">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div class="field"><label for="delete_password">Confirm your current password</label><input id="delete_password" name="password" type="password" autocomplete="current-password" required></div>
+    <div class="field"><label for="delete_password">Confirm your current password</label><input id="delete_password" name="password" data-no-spaces type="password" autocomplete="current-password" required></div>
     <button class="btn danger" type="submit">Delete my account</button>
   </form>
 </section>

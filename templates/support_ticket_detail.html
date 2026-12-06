@@ -1,3 +1,96 @@
 {% extends "base.html" %}
 {% block title %}{{ ticket.ticket_number }}{% endblock %}
-{% block content %}<div class="page-head"><div><p class="eyebrow">SUPPORT REQUEST</p><h1>{{ ticket.ticket_number }}</h1><p class="muted">{{ ticket.full_name }} · {{ ticket.email }}</p><p><strong>Queue number:</strong> {{ "Q%03d"|format(ticket.queue_number or 0) }} ({{ ticket.ticket_number }}) {% if queue_position %}· <strong>Position:</strong> #{{ queue_position }}{% endif %}</p></div><a class="btn ghost" href="{{ url_for('support_dashboard') }}">Back to tickets</a></div><section class="card pad"><p><strong>Concern:</strong> {{ ticket.category }}</p><p><strong>Submitted:</strong> {{ ticket.created_at }}</p><h3>Original message</h3><p style="white-space:pre-wrap">{{ ticket.message }}</p><form method="post" class="inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="status"><label for="status">Status</label><select id="status" name="status"><option {% if ticket.status == "Waiting" %}selected{% endif %}>Waiting</option><option {% if ticket.status == "Now Serving" %}selected{% endif %}>Now Serving</option><option {% if ticket.status == "Completed" %}selected{% endif %}>Completed</option></select><button class="btn sm" type="submit">Update status</button></form></section><section class="card pad support-conversation" style="margin-top:1rem"><h2>Conversation</h2>{% for reply in replies %}<article class="card pad" style="margin-top:.7rem"><p class="small muted">{{ reply.author_name }} · {{ reply.created_at }}</p><p style="white-space:pre-wrap">{{ reply.message }}</p></article>{% else %}<p class="muted">No replies yet.</p>{% endfor %}<form method="post" style="margin-top:1rem"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="reply"><div class="field"><label for="message">Reply to user</label><textarea id="message" name="message" rows="5" maxlength="4000" required></textarea></div><button class="btn" type="submit">Send reply by email</button></form></section>{% endblock %}
+{% block content %}
+<div class="page-head support-ticket-head">
+  <div>
+    <p class="eyebrow">SUPPORT REQUEST</p>
+    <h1>{{ ticket.ticket_number }}</h1>
+    <p class="muted">{{ ticket.full_name }} · {{ ticket.email }}</p>
+    <p><strong>Queue number:</strong> {{ "Q%03d"|format(ticket.queue_number or 0) }} ({{ ticket.ticket_number }}) {% if queue_position %}· <strong>Position:</strong> #{{ queue_position }}{% endif %}</p>
+  </div>
+  <div class="support-ticket-status">
+    <span class="badge">{{ ticket.status }}</span>
+    <a class="btn ghost" href="{{ url_for('support_dashboard') }}">Back to queue</a>
+  </div>
+</div>
+
+<section class="card pad support-ticket-summary">
+  <p class="eyebrow">USER'S CONCERN</p>
+  <p><strong>Category:</strong> {{ ticket.category }}</p>
+  <p><strong>Submitted:</strong> {{ ticket.created_at }}</p>
+  <h2>Original message</h2>
+  <p class="support-message">{{ ticket.message }}</p>
+</section>
+
+{% if ticket.status != "Completed" %}
+<section class="card pad support-workflow">
+  <p class="eyebrow">STEP 1 · HANDLE THE REQUEST</p>
+  <h2>Update work status</h2>
+  <p class="muted">Move the request to Now Serving when a Support team member begins working on it. Keep it Waiting if it has not been picked up.</p>
+  <form method="post" class="support-status-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="status">
+    <div class="field">
+      <label for="status">Work status</label>
+      <select id="status" name="status">
+        <option value="Waiting" {% if ticket.status == "Waiting" %}selected{% endif %}>Waiting</option>
+        <option value="Now Serving" {% if ticket.status == "Now Serving" %}selected{% endif %}>Now Serving</option>
+      </select>
+    </div>
+    <button class="btn" type="submit">Save work status</button>
+  </form>
+</section>
+{% endif %}
+
+<section class="card pad support-conversation">
+  <p class="eyebrow">SUPPORT CONVERSATION</p>
+  <h2>Replies</h2>
+  {% for reply in replies %}
+    <article class="support-reply">
+      <p class="small muted">{{ reply.author_name }} · {{ reply.created_at }}</p>
+      <p class="support-message">{{ reply.message }}</p>
+    </article>
+  {% else %}
+    <p class="muted">No replies yet. Send an update so the user knows their concern is being handled.</p>
+  {% endfor %}
+
+  {% if ticket.status != "Completed" %}
+    <form method="post" class="support-reply-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="reply">
+      <div class="field">
+        <label for="message">Reply to the user</label>
+        <textarea id="message" name="message" rows="4" maxlength="4000" required placeholder="Write an update or ask for any information needed to resolve the concern..."></textarea>
+      </div>
+      <button class="btn ghost" type="submit">Send update to user</button>
+    </form>
+  {% endif %}
+</section>
+
+{% if ticket.status == "Now Serving" %}
+<section class="card pad support-complete">
+  <p class="eyebrow">STEP 2 · RESOLVE THE CONCERN</p>
+  <h2>Complete this request</h2>
+  <p class="muted">A resolution message is required. The message will be saved in the conversation and the user will be notified before the request is marked Completed.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="complete">
+    <div class="field">
+      <label for="resolution">Resolution / action taken</label>
+      <textarea id="resolution" name="resolution" rows="4" maxlength="4000" required placeholder="Describe what was done to resolve the user's concern..."></textarea>
+    </div>
+    <button class="btn" type="submit" onclick="return confirm('Save this resolution and mark the request as Completed?')">Send resolution and complete</button>
+  </form>
+</section>
+{% elif ticket.status == "Waiting" %}
+<section class="card pad support-complete support-complete-pending">
+  <h2>Resolution step locked</h2>
+  <p class="muted">First change the work status to <strong>Now Serving</strong> when a Support team member begins handling this concern. The resolution form will then become available.</p>
+</section>
+{% else %}
+<section class="card pad support-complete">
+  <h2>Request completed</h2>
+  <p class="muted">This request has a recorded resolution and is closed.</p>
+</section>
+{% endif %}
+{% endblock %}

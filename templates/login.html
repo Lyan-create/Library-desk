@@ -26,7 +26,7 @@
       <p>Sign in to continue your learning journey.</p>
     </div>
 
-    <form method="post" class="login-form">
+    <form method="post" class="login-form" id="login-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
       <div class="field login-field">
@@ -34,11 +34,16 @@
         <input
           id="identity"
           name="identity"
+          type="text"
           maxlength="254"
           autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          data-no-spaces
           required
           autofocus
           placeholder="Enter your email or username"
+          title="Spaces are not allowed."
         >
       </div>
 
@@ -48,11 +53,13 @@
           <input
             id="password"
             name="password"
-            maxlength="128"
             type="password"
+            maxlength="128"
             autocomplete="current-password"
+            data-no-spaces
             required
             placeholder="Enter your password"
+            title="Spaces are not allowed in passwords."
           >
           <button
             class="password-toggle"
@@ -78,12 +85,13 @@
     </form>
 
     <div class="login-divider">
-      <span>NEW TO THE LIBRARY?</span>
+      <span>ACCOUNT ACCESS</span>
     </div>
 
-    <a class="login-register" href="{{ url_for('register') }}">
-      Create an account <span aria-hidden="true">→</span>
-    </a>
+    <p class="login-account-note">
+      Library Desk accounts are created by an authorized school administrator.
+      Please contact the library office if you need an account.
+    </p>
 
     <p class="login-help">
       Need assistance?
@@ -110,50 +118,69 @@
 {% block page_scripts %}
 <script>
 (() => {
-  // Prevent spaces in the login identity field.
-  const identity = document.getElementById('identity');
+  const form = document.getElementById('login-form');
+  const fields = document.querySelectorAll('#login-form [data-no-spaces]');
 
-  if (identity) {
-    identity.addEventListener('keydown', event => {
-      if (event.key === ' ' || event.code === 'Space') {
+  fields.forEach((field) => {
+    // Prevent spaces from being typed.
+    field.addEventListener('beforeinput', (event) => {
+      if (
+        event.inputType === 'insertText' &&
+        event.data &&
+        /\s/.test(event.data)
+      ) {
         event.preventDefault();
       }
     });
 
-    identity.addEventListener('beforeinput', event => {
-      if (typeof event.data === 'string' && /\s/.test(event.data)) {
-        event.preventDefault();
+    // Remove whitespace if pasted or inserted by another method.
+    field.addEventListener('input', () => {
+      const start = field.selectionStart;
+      const before = field.value;
+      const after = before.replace(/\s/g, '');
+
+      if (before !== after) {
+        field.value = after;
+
+        if (start !== null) {
+          const removed = before.slice(0, start).length -
+            before.slice(0, start).replace(/\s/g, '').length;
+
+          field.setSelectionRange(
+            Math.max(0, start - removed),
+            Math.max(0, start - removed)
+          );
+        }
       }
     });
 
-    identity.addEventListener('input', () => {
-      identity.value = identity.value.replace(/\s+/g, '');
+    // Remove spaces from pasted text.
+    field.addEventListener('paste', (event) => {
+      event.preventDefault();
+
+      const pasted = (event.clipboardData || window.clipboardData)
+        .getData('text')
+        .replace(/\s/g, '');
+
+      const start = field.selectionStart;
+      const end = field.selectionEnd;
+
+      field.setRangeText(pasted, start, end, 'end');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
     });
+  });
 
-    identity.addEventListener('paste', event => {
-      const pasted = (event.clipboardData || window.clipboardData).getData('text');
+  // Final check before submitting.
+  form.addEventListener('submit', (event) => {
+    const hasSpaces = Array.from(fields).some(
+      field => /\s/.test(field.value)
+    );
 
-      if (/\s/.test(pasted)) {
-        event.preventDefault();
-
-        const cleaned = pasted.replace(/\s+/g, '');
-        const start = identity.selectionStart ?? identity.value.length;
-        const end = identity.selectionEnd ?? identity.value.length;
-
-        identity.setRangeText(cleaned, start, end, 'end');
-        identity.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-    });
-  }
-
-  // Remove accidental leading and trailing password spaces on blur.
-  const password = document.getElementById('password');
-
-  if (password) {
-    password.addEventListener('blur', () => {
-      password.value = password.value.replace(/^\s+|\s+$/g, '');
-    });
-  }
+    if (hasSpaces) {
+      event.preventDefault();
+      alert('Spaces are not allowed in your username, email, or password.');
+    }
+  });
 })();
 </script>
 {% endblock %}

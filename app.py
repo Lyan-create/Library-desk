@@ -434,7 +434,7 @@ def http_error(e):
         page = f"""<!doctype html>
 <html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">
 <title>Library Desk - Error {escape(code)}</title>
-<style>body{{font-family:Arial,sans-serif;background:#f4f5f7;color:#222;display:grid;place-items:center;min-height:90vh;margin:0}}main{{background:white;padding:32px;border-radius:14px;max-width:520px;box-shadow:0 8px 30px #0001}}a{{color:#315b45}}</style></head>
+<style>body{{font-family:Inter,system-ui,sans-serif;background:#f4f5f7;color:#222;display:grid;place-items:center;min-height:90vh;margin:0}}main{{background:white;padding:32px;border-radius:14px;max-width:520px;box-shadow:0 8px 30px #0001}}a{{color:#315b45}}</style></head>
 <body><main><h1>Error {escape(code)}</h1><p>{escape(message)}</p><p><a href=\"/\">Return to Library Desk</a></p></main></body></html>"""
         return page, code, {"Content-Type": "text/html; charset=utf-8"}
 
@@ -445,6 +445,8 @@ def home():
     return redirect(url_for("dashboard") if "user_id" in session else url_for("login"))
 
 @app.route("/register", methods=["GET", "POST"])
+@require_login
+@require_role("Admin")
 def register():
     if request.method == "POST":
         f = request.form
@@ -458,10 +460,10 @@ def register():
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", username)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{1,29}", school_id)):
             flash("Check your details. Use a valid email, school ID, and username (3–30 letters, numbers, dots, underscores, or hyphens).", "danger")
-        elif (len(password) < 10 or len(password) > 128 or password != password.strip()
+        elif (len(password) < 10 or len(password) > 128 or any(ch.isspace() for ch in password)
               or not re.search(r"[A-Z]", password) or not re.search(r"[a-z]", password)
               or not re.search(r"[0-9]", password) or not re.search(r"[^A-Za-z0-9\s]", password)):
-            flash("Use 10–128 characters with no spaces at the beginning or end; internal spaces are allowed. Include uppercase and lowercase letters, a number, and a special character.", "danger")
+            flash("Use 10–128 characters with no spaces. Include uppercase and lowercase letters, a number, and a special character.", "danger")
         elif password != f.get("confirm", ""):
             flash("Passwords do not match.", "danger")
         else:
@@ -495,7 +497,8 @@ def login():
         identity = request.form.get("identity", "")
         submitted_password = request.form.get("password", "")
         if (not identity or len(identity) > 254 or any(ch.isspace() for ch in identity)
-                or not submitted_password or len(submitted_password) > 128):
+                or not submitted_password or len(submitted_password) > 128
+                or any(ch.isspace() for ch in submitted_password)):
             flash("Enter a valid username/email and password.", "danger")
             return render_template("login.html")
         found = db.table("users").select("*").eq("username", identity).limit(1).execute().data or []
@@ -581,7 +584,7 @@ def reset_password(token):
         if request.method == "POST":
             password = request.form.get("password", "")
             confirm = request.form.get("confirm", "")
-            if (len(password) < 10 or len(password) > 128 or password != password.strip()
+            if (len(password) < 10 or len(password) > 128 or any(ch.isspace() for ch in password)
                     or not re.search(r"[A-Z]", password) or not re.search(r"[a-z]", password)
                     or not re.search(r"[0-9]", password) or not re.search(r"[^A-Za-z0-9\s]", password)):
                 flash("Use 10–128 characters with no spaces, including uppercase, lowercase, a number, and a special character.", "danger")
@@ -605,6 +608,8 @@ def make_ticket_number():
 
 @app.route("/help", methods=["GET", "POST"])
 def help_center():
+    if session.get("role") == SUPPORT_ROLE:
+        return redirect(url_for("support_dashboard"))
     prefill = {"full_name": "", "email": ""}
     if session.get("user_id"):
         try:
@@ -694,14 +699,32 @@ def track_ticket(token):
 @require_login
 @require_role("Support")
 def support_dashboard():
-    tickets = db.table("support_tickets").select("id,ticket_number,queue_number,full_name,email,category,status,created_at").order("created_at", desc=True).execute().data or []
-    active_queue = sorted([t for t in tickets if t.get("status") != "Completed"], key=lambda t: t.get("created_at") or "")
+    all_tickets = db.table("support_tickets").select(
+        "id,ticket_number,queue_number,full_name,email,category,status,created_at"
+    ).order("created_at", desc=True).execute().data or []
+    active_queue = sorted(
+        [t for t in all_tickets if t.get("status") != "Completed"],
+        key=lambda t: t.get("created_at") or ""
+    )
     positions = {t["id"]: index + 1 for index, t in enumerate(active_queue)}
-    for ticket in tickets:
+    for ticket in all_tickets:
         ticket["queue_position"] = positions.get(ticket["id"])
+    counts = {
+        status: sum(1 for t in all_tickets if t.get("status") == status)
+        for status in ("Waiting", "Now Serving", "Completed")
+    }
+    status_filter = request.args.get("status", "")
+    if status_filter not in ("Waiting", "Now Serving", "Completed"):
+        status_filter = ""
+    tickets = [
+        t for t in all_tickets
+        if not status_filter or t.get("status") == status_filter
+    ]
     tickets.sort(key=lambda t: (t.get("status") == "Completed", t.get("created_at") or ""))
-    counts = {status: sum(1 for t in tickets if t.get("status") == status) for status in ("Waiting", "Now Serving", "Completed")}
-    return render_template("support_dashboard.html", tickets=tickets, counts=counts, positions=positions)
+    return render_template(
+        "support_dashboard.html", tickets=tickets, counts=counts,
+        positions=positions, status_filter=status_filter
+    )
 
 @app.route("/support/ticket/<int:ticket_id>", methods=["GET", "POST"])
 @require_login
@@ -731,15 +754,54 @@ def support_ticket_detail(ticket_id):
                     flash("Could not save the reply. Please try again.", "danger")
         elif action == "status":
             status = request.form.get("status")
-            if status not in ("Waiting", "Now Serving", "Completed"):
-                flash("Choose a valid ticket status.", "danger")
+            if ticket.get("status") == "Completed":
+                flash("This request is already completed and cannot be reopened here.", "warning")
+            elif status not in ("Waiting", "Now Serving"):
+                flash("Use the resolution form below to complete a request. A resolution reply is required.", "danger")
             else:
                 db.table("support_tickets").update({"status": status}).eq("id", ticket_id).execute()
-                ticket["status"] = status
-                sent = send_email(ticket["email"], f"Library Desk ticket {ticket['ticket_number']} updated",
-                    f"Hello {ticket['full_name']},\n\nThe status of your support request is now: {status}.\n"
-                    "Open your secure tracking link from the original confirmation email to view the latest details.\n\nLibrary Desk Support")
-                flash("Ticket status updated and user notified." if sent else "Ticket status updated. The status email could not be sent.", "success" if sent else "warning")
+                sent = send_email(
+                    ticket["email"],
+                    f"Library Desk ticket {ticket['ticket_number']} updated",
+                    f"Hello {ticket['full_name']},\\n\\nYour support request is now: {status}.\\n"
+                    "Support is working on your concern. Use your secure tracking link to view updates.\\n\\nLibrary Desk Support"
+                )
+                flash(
+                    "Ticket status updated and user notified." if sent
+                    else "Ticket status updated. The email could not be sent.",
+                    "success" if sent else "warning"
+                )
+        elif action == "complete":
+            resolution = request.form.get("resolution", "").strip()
+            if ticket.get("status") == "Completed":
+                flash("This request is already completed.", "info")
+            elif ticket.get("status") != "Now Serving":
+                flash("Move the request to Now Serving before completing it.", "warning")
+            elif not resolution or len(resolution) > 4000:
+                flash("Write a resolution message (maximum 4,000 characters) before completing this request.", "danger")
+            else:
+                try:
+                    db.table("support_replies").insert({
+                        "ticket_id": ticket_id,
+                        "message": resolution,
+                        "author_role": "Support",
+                        "author_name": session.get("full_name", "Library Desk Support")
+                    }).execute()
+                    db.table("support_tickets").update({"status": "Completed"}).eq("id", ticket_id).execute()
+                    sent = send_email(
+                        ticket["email"],
+                        f"Your Library Desk request {ticket['ticket_number']} is resolved",
+                        f"Hello {ticket['full_name']},\n\nSupport has completed your request. Resolution: \n\n"
+                        f"{resolution}\n\nOpen your secure tracking link from the original confirmation email to view the full conversation.\n\nLibrary Desk Support"
+                    )
+                    flash(
+                        "Resolution saved, ticket completed, and user notified." if sent
+                        else "Resolution saved and ticket completed. The notification email could not be sent.",
+                        "success" if sent else "warning"
+                    )
+                except Exception:
+                    app.logger.exception("Could not complete support ticket %s", ticket_id)
+                    flash("The request could not be completed. Please try again.", "danger")
         return redirect(url_for("support_ticket_detail", ticket_id=ticket_id))
     replies = db.table("support_replies").select("*").eq("ticket_id", ticket_id).order("created_at").execute().data or []
     if ticket.get("status") != "Completed":
@@ -1148,36 +1210,67 @@ def send_reminder(loan_id):
 @require_login
 @require_role(*STAFF)
 def staff_reminders():
-    # Include both book loans and equipment loans. The dashboard already counts
-    # overdue equipment separately, so this page must show those same records.
-    book_rows = db.table("loans").select("*, books(title), users(full_name,school_id,email)").eq("status", "Borrowed").order("due_date").execute().data or []
+    """Show due-soon and overdue book/equipment loans without PostgREST joins."""
+    today = date.today()
     items = []
+
+    book_rows = db.table("loans").select("*").eq("status", "Borrowed").order("due_date").execute().data or []
+    equipment_rows = db.table("equipment_loans").select("*").eq("status", "Borrowed").order("due_date").execute().data or []
+
+    user_ids = {row.get("user_id") for row in book_rows + equipment_rows if row.get("user_id") is not None}
+    book_ids = {row.get("book_id") for row in book_rows if row.get("book_id") is not None}
+    equipment_ids = {row.get("equipment_id") for row in equipment_rows if row.get("equipment_id") is not None}
+
+    users_by_id = {}
+    books_by_id = {}
+    equipment_by_id = {}
+    if user_ids:
+        users = db.table("users").select("id,full_name,school_id,email").in_("id", list(user_ids)).execute().data or []
+        users_by_id = {row["id"]: row for row in users}
+    if book_ids:
+        books = db.table("books").select("id,title").in_("id", list(book_ids)).execute().data or []
+        books_by_id = {row["id"]: row for row in books}
+    if equipment_ids:
+        equipment = db.table("equipment").select("id,asset_tag,equipment_type,brand,model").in_("id", list(equipment_ids)).execute().data or []
+        equipment_by_id = {row["id"]: row for row in equipment}
+
     for row in book_rows:
-        loan = enrich(row)
-        if loan["days_left"] <= REMIND_DAYS:
+        try:
+            due = date.fromisoformat(str(row.get("due_date", ""))[:10])
+            loan = enrich(dict(row, books=books_by_id.get(row.get("book_id"), {})))
+        except (KeyError, TypeError, ValueError):
+            app.logger.warning("Skipping book reminder with invalid due date (loan id=%s)", row.get("id"))
+            continue
+        days_left = (due - today).days
+        if days_left <= REMIND_DAYS:
+            loan["users"] = users_by_id.get(row.get("user_id"), {})
             loan["reminder_kind"] = "book"
             loan["item_name"] = (loan.get("books") or {}).get("title") or "Book"
             items.append(loan)
 
-    equipment_rows = db.table("equipment_loans").select("*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,email)").eq("status", "Borrowed").order("due_date").execute().data or []
-    today = date.today()
     for row in equipment_rows:
         try:
-            due = date.fromisoformat(row["due_date"])
+            due = date.fromisoformat(str(row.get("due_date", ""))[:10])
         except (KeyError, TypeError, ValueError):
+            app.logger.warning("Skipping equipment reminder with invalid due date (loan id=%s)", row.get("id"))
             continue
         days_left = (due - today).days
         if days_left <= REMIND_DAYS:
-            equipment = row.get("equipment") or {}
-            label = " ".join(str(equipment.get(k) or "") for k in ("brand", "model", "asset_tag")).strip()
-            row["reminder_kind"] = "equipment"
-            row["item_name"] = label or equipment.get("equipment_type") or "Equipment"
-            row["days_left"] = days_left
-            row["is_overdue"] = days_left < 0
-            row["late_days"] = max(-days_left, 0)
-            items.append(row)
+            equipment = equipment_by_id.get(row.get("equipment_id"), {})
+            label = " ".join(
+                str(equipment.get(key) or "")
+                for key in ("brand", "model", "asset_tag")
+            ).strip()
+            item = dict(row)
+            item["users"] = users_by_id.get(row.get("user_id"), {})
+            item["reminder_kind"] = "equipment"
+            item["item_name"] = label or equipment.get("equipment_type") or "Equipment"
+            item["days_left"] = days_left
+            item["is_overdue"] = days_left < 0
+            item["late_days"] = max(-days_left, 0)
+            items.append(item)
 
-    items.sort(key=lambda x: x.get("due_date") or "")
+    items.sort(key=lambda item: item.get("due_date") or "")
     return render_template("staff_reminders.html", items=items)
 
 @app.route("/staff/care-reminders", methods=["GET", "POST"])
@@ -1254,7 +1347,7 @@ def manage_users():
         staff_username = raw_staff_username
         staff_email = raw_staff_email.lower()
         staff_password = f.get("password", "")
-        strong_password = (10 <= len(staff_password) <= 128 and staff_password == staff_password.strip()
+        strong_password = (10 <= len(staff_password) <= 128 and not any(ch.isspace() for ch in staff_password)
             and re.search(r"[A-Z]", staff_password) and re.search(r"[a-z]", staff_password)
             and re.search(r"[0-9]", staff_password) and re.search(r"[^A-Za-z0-9\s]", staff_password))
         if (not strong_password
@@ -1263,7 +1356,7 @@ def manage_users():
                 or any(ch.isspace() for ch in raw_staff_email)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", staff_username)
                 or not valid_person_name(staff_name) or not valid_email(staff_email)):
-            flash("Check the name, email, username, role, and password. Password needs 10+ characters, no spaces at the beginning or end, uppercase, lowercase, a number, and a special character.", "danger")
+            flash("Check the name, email, username, role, and password. Password needs 10+ characters with no spaces, uppercase, lowercase, a number, and a special character.", "danger")
         else:
             try:
                 # A distinct staff school_id avoids collisions with databases that

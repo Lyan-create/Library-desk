@@ -2,19 +2,76 @@
 {% block title %}Help Center{% endblock %}
 {% block content %}
 <div class="help-center-page">
-<div class="page-head help-page-head"><div><p class="eyebrow">LIBRARY DESK SUPPORT</p><h1>How can we help?</h1><p class="muted">Browse common help topics or send a message to our Support team. You do not need to log in.</p></div><a class="btn ghost help-back" href="{{ url_for('dashboard') if session.get('user_id') else url_for('home') }}">← Back</a></div>
-<div class="cols help-topics">
-<section class="card pad"><h2>Account and login help</h2><p class="muted">Get help with registration, forgotten passwords, and account access.</p></section>
-<section class="card pad"><h2>Borrowing assistance</h2><p class="muted">Ask about borrowing books, laptops, reservations, due dates, and returns.</p></section>
-<section class="card pad"><h2>Track a request</h2><p class="muted">Use the secure tracking link sent to your email after submitting a request.</p></section>
-</div>
-<section class="card pad help-form"><h2>Submit a concern</h2><p class="small muted">Our Support team will reply to the email address you provide. After submitting, check your email for a private tracking link. Please do not include passwords or other sensitive information.</p>
-<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class="grid-2">
-<div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" maxlength="120" value="{{ prefill.full_name }}" required></div>
-<div class="field"><label for="email">Email address</label><input id="email" name="email" type="email" maxlength="254" value="{{ prefill.email }}" required></div>
-<div class="field"><label for="category">Type of concern</label><select id="category" name="category" required><option value="">Choose a concern</option><option>Account/Login Help</option><option>Borrowing Assistance</option><option>Reservation or Return</option><option>Website Problem</option><option>Other</option></select></div>
-</div><div class="field"><label for="message">Describe your concern</label><textarea id="message" name="message" rows="5" maxlength="4000" required placeholder="Tell us what happened and how we can help..."></textarea></div>
-<button class="btn" type="submit">Submit support request</button></form></section>
-<section class="card pad help-faq"><h2>Frequently asked questions</h2><details><summary>How do I reset my password?</summary><p>Use “Forgot password?” on the login page and follow the link sent to your registered email.</p></details><details><summary>How do I borrow a book or laptop?</summary><p>Log in, select the item, and submit a reservation request. The library staff will review it.</p></details><details><summary>How do I check my request?</summary><p>After submitting a concern, open the secure tracking link sent to your email. The link verifies your email and is valid for 30 days.</p></details></section>
+  <div class="page-head help-page-head">
+    <div>
+      <p class="eyebrow">LIBRARY DESK SUPPORT</p>
+      <h1>How can we help?</h1>
+      <p class="muted">Tell the library Support team about an account, borrowing, reservation, or website concern.</p>
+    </div>
+    {% if session.get('user_id') %}
+      <a class="btn ghost help-back" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+    {% else %}
+      <a class="btn ghost help-back" href="{{ url_for('login') }}">Back to sign in</a>
+    {% endif %}
+  </div>
+
+  <div class="help-center-layout">
+    <div class="help-center-info">
+      <section class="help-topics">
+        <article class="card pad help-topic">
+          <span class="help-topic-icon">01</span>
+          <div><h2>Account and sign-in</h2><p class="muted">Get help with access to your school-created account or password recovery.</p></div>
+        </article>
+        <article class="card pad help-topic">
+          <span class="help-topic-icon">02</span>
+          <div><h2>Borrowing and returns</h2><p class="muted">Ask about borrowing books, laptops, equipment, due dates, and returns.</p></div>
+        </article>
+        <article class="card pad help-topic">
+          <span class="help-topic-icon">03</span>
+          <div><h2>Reservations and website</h2><p class="muted">Report reservation questions, technical issues, or other library service concerns.</p></div>
+        </article>
+      </section>
+
+      <section class="card pad help-faq">
+        <h2>Frequently asked questions</h2>
+        <details><summary>How do I reset my password?</summary><p>Use “Forgot password?” on the sign-in page and follow the secure link sent to your registered email.</p></details>
+        <details><summary>How do I borrow a book or laptop?</summary><p>Sign in, choose an available item, and submit a reservation. Library staff will review your request.</p></details>
+        <details><summary>How do I track a concern?</summary><p>After submitting this form, check your email for a private tracking link. You can use it to view the request status and Support replies.</p></details>
+      </section>
+    </div>
+
+    <section class="card pad help-form">
+      <p class="eyebrow">CONTACT SUPPORT</p>
+      <h2>Submit your concern</h2>
+      <p class="small muted">This form is for students, faculty, and library users. The Support team reviews and resolves submitted concerns; Support staff do not create requests on users' behalf. Do not include passwords or private credentials.</p>
+      <form method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+          <label for="full_name">Full name</label>
+          <input id="full_name" name="full_name" maxlength="120" value="{{ prefill.full_name }}" autocomplete="name" required>
+        </div>
+        <div class="field">
+          <label for="email">Email address</label>
+          <input id="email" name="email" type="email" maxlength="254" value="{{ prefill.email }}" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label for="category">Type of concern</label>
+          <select id="category" name="category" required>
+            <option value="">Choose a concern</option>
+            <option>Account/Login Help</option>
+            <option>Borrowing Assistance</option>
+            <option>Reservation or Return</option>
+            <option>Website Problem</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="message">Describe your concern</label>
+          <textarea id="message" name="message" rows="6" maxlength="4000" required placeholder="Explain what happened and what assistance you need..."></textarea>
+        </div>
+        <button class="btn help-submit" type="submit">Send to Support team</button>
+      </form>
+    </section>
+  </div>
 </div>
 {% endblock %}

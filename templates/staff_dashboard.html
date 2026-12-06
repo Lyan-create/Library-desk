@@ -14,20 +14,20 @@
 <p class="eyebrow">Library statistics</p>
 <div class="kpis">
   {{ kpi('Titles', stats.titles, 'book', 'blue', stats.copies_total ~ ' total copies', url_for('manage_books')) }}
-  {{ kpi('Copies on shelf', stats.available, 'package', 'green', 'Ready to lend') }}
+  {{ kpi('Copies on shelf', stats.available, 'package', 'green', 'Ready to lend', url_for('manage_books')) }}
   {{ kpi('Borrowed', stats.borrowed, 'clipboard', 'violet', 'Active loans', url_for('manage_reservations')) }}
-  {{ kpi('Awaiting review', stats.pending, 'clock', 'amber', 'Pending reservations') }}
-  {{ kpi('Ready to issue', stats.ready, 'check', 'green', 'Approved reservations') }}
+  {{ kpi('Awaiting review', stats.pending, 'clock', 'amber', 'Pending reservations', url_for('manage_reservations')) }}
+  {{ kpi('Ready to issue', stats.ready, 'check', 'green', 'Approved reservations', url_for('manage_reservations')) }}
   {{ kpi('Overdue', stats.overdue, 'alert', 'red' if stats.overdue else 'green', 'Books past due', url_for('staff_reminders')) }}
 </div>
 
 <p class="eyebrow">Laptop and equipment statistics</p>
 <div class="kpis">
   {{ kpi('Registered devices', stats.equipment_total, 'laptop', 'blue', '', url_for('manage_equipment')) }}
-  {{ kpi('Available', stats.equipment_available, 'check', 'green', 'Ready to borrow') }}
-  {{ kpi('Borrowed', stats.equipment_borrowed, 'clipboard', 'violet', 'Currently out') }}
+  {{ kpi('Available', stats.equipment_available, 'check', 'green', 'Ready to borrow', url_for('manage_equipment')) }}
+  {{ kpi('Borrowed', stats.equipment_borrowed, 'clipboard', 'violet', 'Currently out', url_for('manage_equipment_requests')) }}
   {{ kpi('Pending requests', stats.equipment_pending, 'inbox', 'amber', 'Need review', url_for('manage_equipment_requests')) }}
-  {{ kpi('Overdue', stats.equipment_overdue, 'alert', 'red' if stats.equipment_overdue else 'green', 'Devices past due') }}
+  {{ kpi('Overdue', stats.equipment_overdue, 'alert', 'red' if stats.equipment_overdue else 'green', 'Devices past due', url_for('staff_reminders')) }}
 </div>
 
 <div class="cols" style="margin-top:1rem">

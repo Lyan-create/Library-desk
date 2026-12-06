@@ -1,36 +1,37 @@
 (function () {
-  var d = document, root = d.documentElement, mq = matchMedia('(prefers-color-scheme: dark)');
-  function isDark() { var t = root.dataset.theme; return t ? t === 'dark' : mq.matches; }
-  try {
-    var savedTheme = localStorage.getItem('theme');
-    var savedAccent = localStorage.getItem('accent');
-    if (savedTheme) root.dataset.theme = savedTheme;
-    if (savedAccent) root.dataset.accent = savedAccent;
-  } catch (e) {}
-  function paint() {
-    var b = d.getElementById('theme-toggle'); if (!b) return;
-    b.dataset.mode = isDark() ? 'dark' : 'light';
-    b.setAttribute('aria-label', isDark() ? 'Switch to light mode' : 'Switch to dark mode');
-  }
-  var tb = d.getElementById('theme-toggle');
-  if (tb) tb.addEventListener('click', function () {
-    var next = isDark() ? 'light' : 'dark'; root.dataset.theme = next;
-    try { localStorage.setItem('theme', next); } catch (e) {}
-    paint();
-  });
-  if (mq.addEventListener) mq.addEventListener('change', paint);
-  paint();
+  var d = document;
 
-  var palette = d.getElementById('accent-picker');
-  if (palette) {
-    try { palette.value = localStorage.getItem('accent') || 'blue'; } catch (e) {}
-    palette.addEventListener('change', function () {
-      root.dataset.accent = palette.value;
-      try { localStorage.setItem('accent', palette.value); } catch (e) {}
+  // Block whitespace in fields explicitly marked as credentials or identifiers.
+  d.querySelectorAll('[data-no-spaces]').forEach(function (field) {
+    field.addEventListener('keydown', function (event) {
+      if (event.key === ' ' || event.code === 'Space') event.preventDefault();
     });
-  }
+    field.addEventListener('beforeinput', function (event) {
+      if (typeof event.data === 'string' && /\\s/.test(event.data)) {
+        event.preventDefault();
+      }
+    });
+    field.addEventListener('paste', function (event) {
+      var clipboard = event.clipboardData || window.clipboardData;
+      var pasted = clipboard ? clipboard.getData('text') : '';
+      if (/\\s/.test(pasted)) {
+        event.preventDefault();
+      }
+    });
+    field.addEventListener('input', function () {
+      if (/\\s/.test(field.value)) {
+        var start = typeof field.selectionStart === 'number' ? field.selectionStart : field.value.length;
+        var end = typeof field.selectionEnd === 'number' ? field.selectionEnd : field.value.length;
+        var before = field.value.slice(0, start).replace(/\\s/g, '').length;
+        field.value = field.value.replace(/\\s/g, '');
+        if (typeof field.setSelectionRange === 'function' && /^(text|search|url|tel|password)$/i.test(field.type)) {
+          field.setSelectionRange(before, before);
+        }
+      }
+    });
+  });
 
-  // Accessible show/hide password buttons; works with touchscreens too.
+  // Accessible show/hide password buttons.
   d.querySelectorAll('[data-toggle-password]').forEach(function (button) {
     button.addEventListener('click', function () {
       var input = d.getElementById(button.getAttribute('data-toggle-password'));
@@ -44,15 +45,34 @@
     });
   });
 
-  // mobile sidebar
-  function nav(open) { d.body.classList.toggle('nav-open', open); }
-  var nt = d.getElementById('nav-toggle'), sc = d.getElementById('scrim');
-  if (nt) nt.addEventListener('click', function () { var open = !d.body.classList.contains('nav-open'); nav(open); nt.setAttribute('aria-expanded', open ? 'true' : 'false'); nt.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu'); });
-  if (sc) sc.addEventListener('click', function () { nav(false); if (nt) { nt.setAttribute('aria-expanded', 'false'); nt.setAttribute('aria-label', 'Open navigation menu'); } });
-  d.addEventListener('keydown', function (e) { if (e.key === 'Escape') nav(false); });
+  // Mobile sidebar.
+  function nav(open) {
+    d.body.classList.toggle('nav-open', open);
+  }
+  var nt = d.getElementById('nav-toggle');
+  var sc = d.getElementById('scrim');
+  if (nt) {
+    nt.addEventListener('click', function () {
+      var open = !d.body.classList.contains('nav-open');
+      nav(open);
+      nt.setAttribute('aria-expanded', open ? 'true' : 'false');
+      nt.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
+    });
+  }
+  if (sc) {
+    sc.addEventListener('click', function () {
+      nav(false);
+      if (nt) {
+        nt.setAttribute('aria-expanded', 'false');
+        nt.setAttribute('aria-label', 'Open navigation menu');
+      }
+    });
+  }
+  d.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') nav(false);
+  });
 
-  // Auto-dismiss temporary Flask flash messages for every account role.
-  // Persistent dashboard alerts and the Notifications inbox are intentionally untouched.
+  // Auto-dismiss temporary Flask flash messages; persistent dashboard alerts remain.
   d.querySelectorAll('.flash').forEach(function (notice) {
     notice.setAttribute('role', 'status');
     notice.style.transition = 'opacity .25s ease, transform .25s ease';
@@ -69,7 +89,9 @@
       if (!notice.isConnected) return;
       notice.style.opacity = '0';
       notice.style.transform = 'translateY(-4px)';
-      window.setTimeout(function () { if (notice.parentNode) notice.parentNode.removeChild(notice); }, 260);
+      window.setTimeout(function () {
+        if (notice.parentNode) notice.parentNode.removeChild(notice);
+      }, 260);
     }
     close.addEventListener('click', dismiss);
     timer = window.setTimeout(dismiss, /danger|error/i.test(notice.className) ? 10000 : 6000);
@@ -79,11 +101,15 @@
     notice.addEventListener('focusout', function () { timer = window.setTimeout(dismiss, 2500); });
   });
 
-  // label table cells so rows can stack as cards on phones
-  d.querySelectorAll('.table-wrap table').forEach(function (t) {
-    var h = [].map.call(t.querySelectorAll('thead th'), function (x) { return x.textContent.trim(); });
-    t.querySelectorAll('tbody tr').forEach(function (r) {
-      [].forEach.call(r.children, function (c, i) { if (h[i]) c.setAttribute('data-label', h[i]); });
+  // Add accessible labels when tables collapse into stacked rows on small screens.
+  d.querySelectorAll('.table-wrap table').forEach(function (table) {
+    var headings = [].map.call(table.querySelectorAll('thead th'), function (cell) {
+      return cell.textContent.trim();
+    });
+    table.querySelectorAll('tbody tr').forEach(function (row) {
+      [].forEach.call(row.children, function (cell, index) {
+        if (headings[index]) cell.setAttribute('data-label', headings[index]);
+      });
     });
   });
 })();

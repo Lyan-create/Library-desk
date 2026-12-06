@@ -1,114 +1,88 @@
 {% extends "base.html" %}
 {% from "_macros.html" import post_button %}
-{% block title %}Staff Accounts<script>
-(() => {
-  const name = document.getElementById('full_name');
-  if (name) name.addEventListener('input', () => {
-    name.value = name.value.replace(/[0-9_]/g, '').replace(/\s{2,}/g, ' ');
-  });
-})();
-</script>
+{% block title %}User Accounts{% endblock %}
 
-<script>
-(() => {
-  // Spaces are not meaningful in credentials and identifiers. Block them
-  // before insertion so the caret never jumps and password fields stay predictable.
-  const noSpaceIds = ['username', 'email', 'school_id'];
-  noSpaceIds.forEach(id => {
-    const field = document.getElementById(id);
-    if (!field) return;
-    field.addEventListener('keydown', event => {
-      if (event.key === ' ' || event.code === 'Space') event.preventDefault();
-    });
-    field.addEventListener('beforeinput', event => {
-      if (typeof event.data === 'string' && /\s/.test(event.data)) event.preventDefault();
-    });
-    field.addEventListener('paste', event => {
-      const pasted = (event.clipboardData || window.clipboardData).getData('text');
-      if (/\s/.test(pasted)) {
-        event.preventDefault();
-        const cleaned = pasted.replace(/\s+/g, '');
-        const start = field.selectionStart ?? field.value.length;
-        const end = field.selectionEnd ?? field.value.length;
-        field.setRangeText(cleaned, start, end, 'end');
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-    });
-  });
-})();
-</script>
-{% endblock %}
 {% block content %}
-<div class="page-head"><h1>User accounts</h1></div>
-<form method="post" class="panel">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  <h3>Create a staff account</h3><p class="small muted">Support accounts can handle Help Center tickets only. They cannot manage library inventory, accounts, or administrative settings.</p>
-  <div class="grid-2">
-    <div class="field"><label for="full_name">Full name</label><input id="full_name" name="full_name" pattern="[A-Za-zÀ-ÖØ-öø-ÿ]+\\.?([ -][A-Za-zÀ-ÖØ-öø-ÿ]+\\.?)*" title="Letters only; numbers are not allowed." required></div>
-    <div class="field"><label for="username">Username</label><input id="username" name="username" required></div>
-    <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" required></div>
-    <div class="field"><label for="role">Role</label><select id="role" name="role"><option>Librarian</option><option>Support</option><option>Admin</option></select></div>
-    <div class="field"><label for="password">Temporary password</label><input id="password" name="password" type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s]).{10,128}" title="10+ characters; spaces are allowed inside, but not at the beginning or end. Include uppercase, lowercase, a number, and a special character." required></div>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">ADMINISTRATION</p>
+    <h1>User accounts</h1>
+    <p class="muted">Create staff accounts, create member accounts, and manage account access.</p>
   </div>
-  <small class="muted">Password: 10+ characters, including uppercase, lowercase, a number, and a special character.</small><button class="btn" type="submit">Create account</button>
-</form>
-<h2>All users</h2>
-<p class="small muted">Admins can manage account access, but cannot delete accounts. Account deletion is available only to the account owner; library records are retained.</p>
-<div class="table-wrap"><table>
-  <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Department</th><th>Course &amp; Year</th><th>Status</th><th></th></tr></thead>
-  <tbody>{% for u in users %}
-    <tr><td>{{ u.full_name or '' }}</td><td>{{ u.username }}</td><td class="small">{{ u.email or '' }}</td><td>{{ u.role }}</td><td>{{ u.department or '—' }}</td><td>{{ u.course_year or '—' }}</td>
-      <td>{% if u.is_active %}<span class="badge b-available">Active</span>{% else %}<span class="badge b-rejected">Inactive</span>{% endif %}</td>
-      <td class="actions">
-        <a class="btn ghost sm" href="{{ url_for('edit_user', uid=u.id) }}">Edit details</a>
-        {% if u.id != session.user_id %}
-          {{ post_button(url_for('toggle_user', uid=u.id), 'Deactivate' if u.is_active else 'Reactivate', 'btn ghost sm') }}
+  <a class="btn" href="{{ url_for('register') }}">Create Student / Faculty account</a>
+</div>
 
-        {% else %}<span class="small muted">Current account</span>{% endif %}
-      </td></tr>
-  {% endfor %}</tbody></table></div>
-<script>
-(() => {
-  const name = document.getElementById('full_name');
-  if (name) name.addEventListener('input', () => {
-    name.value = name.value.replace(/[0-9_]/g, '').replace(/\s{2,}/g, ' ');
-  });
-})();
-</script>
+<section class="card pad">
+  <h2>Create a staff account</h2>
+  <p class="small muted">Support accounts handle Help Center tickets. Librarians manage library operations. Admins manage staff accounts and settings.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="grid-2">
+      <div class="field">
+        <label for="full_name">Full name</label>
+        <input id="full_name" name="full_name" maxlength="120" pattern="[A-Za-zÀ-ÖØ-öø-ÿ]+\.?([ '-][A-Za-zÀ-ÖØ-öø-ÿ]+\.?)*" title="Use letters, spaces, apostrophes, hyphens, and initials only." required>
+      </div>
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" data-no-spaces minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._-]{2,29}" required>
+      </div>
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" data-no-spaces type="email" maxlength="254" required>
+      </div>
+      <div class="field">
+        <label for="role">Role</label>
+        <select id="role" name="role" required>
+          <option value="Librarian">Librarian</option>
+          <option value="Support">Support</option>
+          <option value="Admin">Admin</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="password">Temporary password</label>
+        <div class="password-wrap">
+          <input id="password" name="password" data-no-spaces type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s])\S{10,128}" title="10+ characters with no spaces; include uppercase, lowercase, a number, and a special character." required>
+          <button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button>
+        </div>
+      </div>
+    </div>
+    <p class="small muted">Use at least 10 characters with uppercase and lowercase letters, a number, and a special character. Spaces are not allowed.</p>
+    <button class="btn" type="submit">Create staff account</button>
+  </form>
+</section>
 
-<script>
-(() => {
-  // Spaces are not meaningful in credentials and identifiers. Block them
-  // before insertion so the caret never jumps and password fields stay predictable.
-  const noSpaceIds = ['username', 'email', 'school_id'];
-  noSpaceIds.forEach(id => {
-    const field = document.getElementById(id);
-    if (!field) return;
-    field.addEventListener('keydown', event => {
-      if (event.key === ' ' || event.code === 'Space') event.preventDefault();
-    });
-    field.addEventListener('beforeinput', event => {
-      if (typeof event.data === 'string' && /\s/.test(event.data)) event.preventDefault();
-    });
-    field.addEventListener('paste', event => {
-      const pasted = (event.clipboardData || window.clipboardData).getData('text');
-      if (/\s/.test(pasted)) {
-        event.preventDefault();
-        const cleaned = pasted.replace(/\s+/g, '');
-        const start = field.selectionStart ?? field.value.length;
-        const end = field.selectionEnd ?? field.value.length;
-        field.setRangeText(cleaned, start, end, 'end');
-        field.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-    });
-  });
-  const password = document.getElementById('password');
-  if (password) {
-    password.addEventListener('input', () => {
-      if (/^\s/.test(password.value)) password.value = password.value.replace(/^\s+/, '');
-    });
-    password.addEventListener('blur', () => { password.value = password.value.replace(/^\s+|\s+$/g, ''); });
-  }
-})();
-</script>
+<section class="member-section">
+  <h2>All users</h2>
+  <p class="small muted">Administrators can manage account access. Users' borrowing and library records are retained according to library policy.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Department</th><th>Course &amp; Year</th><th>Status</th><th>Actions</th></tr>
+      </thead>
+      <tbody>
+      {% for u in users %}
+        <tr>
+          <td>{{ u.full_name or '' }}</td>
+          <td>{{ u.username }}</td>
+          <td class="small">{{ u.email or '' }}</td>
+          <td>{{ u.role }}</td>
+          <td>{{ u.department or '—' }}</td>
+          <td>{{ u.course_year or '—' }}</td>
+          <td>{% if u.is_active %}<span class="badge b-available">Active</span>{% else %}<span class="badge b-rejected">Inactive</span>{% endif %}</td>
+          <td class="actions">
+            <a class="btn ghost sm" href="{{ url_for('edit_user', uid=u.id) }}">Edit details</a>
+            {% if u.id != session.user_id %}
+              {{ post_button(url_for('toggle_user', uid=u.id), 'Deactivate' if u.is_active else 'Reactivate', 'btn ghost sm') }}
+            {% else %}
+              <span class="small muted">Current account</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="muted">No accounts found.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}
