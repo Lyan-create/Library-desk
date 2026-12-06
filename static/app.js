@@ -1,6 +1,27 @@
 (function () {
   var d = document;
 
+  // Persistent light/dark appearance preference. The control changes colors only;
+  // page layout and component structure remain unchanged.
+  var themeButton = d.getElementById('theme-toggle');
+  var savedTheme = 'light';
+  try { savedTheme = window.localStorage.getItem('librarydesk-theme') || 'light'; } catch (e) {}
+  if (savedTheme !== 'dark') savedTheme = 'light';
+  d.documentElement.setAttribute('data-theme', savedTheme);
+  function applyTheme(theme) {
+    var next = theme === 'dark' ? 'dark' : 'light';
+    d.documentElement.setAttribute('data-theme', next);
+    if (themeButton) {
+      themeButton.setAttribute('aria-label', next === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+      themeButton.setAttribute('title', next === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+    }
+    try { window.localStorage.setItem('librarydesk-theme', next); } catch (e) {}
+  }
+  applyTheme(savedTheme);
+  if (themeButton) themeButton.addEventListener('click', function () {
+    applyTheme(d.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+  });
+
   // Block whitespace in fields explicitly marked as credentials or identifiers.
   d.querySelectorAll('[data-no-spaces]').forEach(function (field) {
     field.addEventListener('keydown', function (event) {
