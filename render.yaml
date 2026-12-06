@@ -16,3 +16,9 @@ services:
         generateValue: true
       - key: COOKIE_SECURE
         value: "1"
+      - key: APP_BASE_URL
+        sync: false
+      - key: EMAIL_SERVICE_URL
+        sync: false
+      - key: EMAIL_SERVICE_SECRET
+        sync: false

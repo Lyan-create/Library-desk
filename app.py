@@ -240,6 +240,8 @@ def app_link(endpoint, **values):
     base = (os.getenv("APP_BASE_URL") or "").strip().rstrip("/")
     if base:
         return base + url_for(endpoint, **values)
+    if os.getenv("RENDER") or os.getenv("FLASK_ENV") == "production":
+        raise RuntimeError("APP_BASE_URL must be configured for production email links.")
     return url_for(endpoint, _external=True, **values)
 
 def fmt_date(value):
@@ -344,7 +346,7 @@ def qr_image(text):
 
 def enrich(loan):
     """Add days_left, lateness and fine to a loan row (calculated, not stored)."""
-    today = date.today()
+    today = local_now().date()
     due = date.fromisoformat(loan["due_date"])
     end = date.fromisoformat(loan["returned_date"]) if loan.get("returned_date") else today
     loan["days_left"] = (due - today).days
@@ -397,18 +399,42 @@ def admin_idle_timeout():
 
 
 @app.before_request
+def validate_current_account():
+    """Re-check account status and role so stale signed cookies cannot retain access."""
+    uid = session.get("user_id")
+    if not uid or request.endpoint in ("login", "register", "forgot_password", "reset_password", "static", "scheduled_reminders"):
+        return None
+    try:
+        current = db.table("users").select("id,role,is_active").eq("id", uid).limit(1).execute().data or []
+        account = current[0] if current else None
+        if not account or not account.get("is_active", True) or account.get("role") != session.get("role"):
+            session.clear()
+            flash("Your account access has changed. Please sign in again.", "warning")
+            return redirect(url_for("login"))
+    except Exception:
+        app.logger.exception("Could not validate the current signed-in account.")
+        session.clear()
+        flash("We could not verify your account. Please sign in again.", "warning")
+        return redirect(url_for("login"))
+    return None
+
+
+@app.before_request
 def check_csrf():
     if request.method == "POST":
         sent = request.form.get("csrf_token", "")
-        if not hmac.compare_digest(sent, session.get("_csrf", "")):
-            abort(400)
+        expected = session.get("_csrf")
+        if not sent or not expected or not hmac.compare_digest(sent, expected):
+            # The scheduled job authenticates with its own bearer secret.
+            if request.endpoint != "scheduled_reminders":
+                abort(400)
 
 
 @app.context_processor
 def inject_globals():
-    return {"today": date.today().isoformat(), "borrow_days": BORROW_DAYS, "fine_per_day": FINE_PER_DAY,
+    return {"today": local_now().date().isoformat(), "borrow_days": BORROW_DAYS, "fine_per_day": FINE_PER_DAY,
             "currency": CURRENCY, "max_active": MAX_ACTIVE, "staff_roles": STAFF, "member_roles": MEMBERS,
-            "max_pickup": (date.today() + timedelta(days=14)).isoformat()}
+            "max_pickup": (local_now().date() + timedelta(days=14)).isoformat()}
 
 @app.errorhandler(400)
 @app.errorhandler(403)
@@ -543,7 +569,7 @@ def forgot_password():
                     "user_id": rows[0]["id"], "token_hash": token_hash,
                     "expires_at": expires.isoformat(), "used_at": None
                 }).execute()
-                reset_link = url_for("reset_password", token=raw_token, _external=True)
+                reset_link = app_link("reset_password", token=raw_token)
                 sent = send_email(
                     email,
                     "Reset your Library Desk password",
@@ -592,7 +618,7 @@ def reset_password(token):
                 flash("The passwords do not match.", "danger")
             else:
                 db.table("users").update({"password_hash": generate_password_hash(password)}).eq("id", valid["user_id"]).execute()
-                db.table("password_reset_tokens").update({"used_at": datetime.now(timezone.utc).isoformat()}).eq("id", valid["id"]).execute()
+                db.table("password_reset_tokens").update({"used_at": datetime.now(timezone.utc).isoformat()}).eq("user_id", valid["user_id"]).is_("used_at", "null").execute()
                 flash("Your password has been reset. Please log in with your new password.", "success")
                 return redirect(url_for("login"))
         return render_template("reset_password.html")
@@ -641,7 +667,7 @@ def help_center():
                 ticket = (result.data or [None])[0]
                 if not ticket:
                     raise RuntimeError("Ticket insert returned no record")
-                tracking_link = url_for("track_ticket", token=raw_token, _external=True)
+                tracking_link = app_link("track_ticket", token=raw_token)
                 # Alert every active Support account so a new public request is not missed.
                 try:
                     support_users = db.table("users").select("email,full_name").eq("role", SUPPORT_ROLE).eq("is_active", True).execute().data or []
@@ -651,15 +677,15 @@ def help_center():
                             send_email(
                                 support_user["email"],
                                 f"New Library Desk support request {ticket_number}",
-                                f"Hello {support_user.get('full_name') or 'Support'},\\n\\n"
-                                f"A new request was submitted by {name} ({email}).\\n"
-                                f"Concern: {category}\\nMessage: {message}\\n\\n"
-                                f"Open the Support dashboard: {support_link}\\n\\nLibrary Desk"
+                                f"Hello {support_user.get('full_name') or 'Support'},\n\n"
+                                f"A new request was submitted by {name} ({email}).\n"
+                                f"Concern: {category}\nMessage: {message}\n\n"
+                                f"Open the Support dashboard: {support_link}\n\nLibrary Desk"
                             )
                 except Exception:
                     app.logger.exception("Ticket %s was saved, but Support staff notifications failed.", ticket_number)
                 sent = send_email(email, f"Library Desk support ticket {ticket_number}",
-                    f"Hello {name},\n\nYour concern has been received.\nQueue number: Q{ticket.get("queue_number", 0):03d}\nTicket number: {ticket_number}\n\n"
+                    f"Hello {name},\n\nYour concern has been received.\nQueue number: Q{(ticket.get('queue_number') or 0):03d}\nTicket number: {ticket_number}\n\n"
                     f"Use this secure link to view your ticket and Support replies (valid for 30 days):\n{tracking_link}\n\n"
                     "Keep this email private. If you did not submit this request, you can ignore it.\n\nLibrary Desk Support")
                 if sent:
@@ -763,8 +789,8 @@ def support_ticket_detail(ticket_id):
                 sent = send_email(
                     ticket["email"],
                     f"Library Desk ticket {ticket['ticket_number']} updated",
-                    f"Hello {ticket['full_name']},\\n\\nYour support request is now: {status}.\\n"
-                    "Support is working on your concern. Use your secure tracking link to view updates.\\n\\nLibrary Desk Support"
+                    f"Hello {ticket['full_name']},\n\nYour support request is now: {status}.\n"
+                    "Support is working on your concern. Use your secure tracking link to view updates.\n\nLibrary Desk Support"
                 )
                 flash(
                     "Ticket status updated and user notified." if sent
@@ -848,7 +874,7 @@ def scheduled_reminders():
     auth = request.headers.get("Authorization", "")
     if not secret or not hmac.compare_digest(auth, "Bearer " + secret):
         abort(403)
-    today = date.today()
+    today = local_now().date()
     sent = 0
     # Book loans
     books = db.table("loans").select("id,user_id,due_date,status,books(title)").eq("status", "Borrowed").execute().data or []
@@ -896,14 +922,14 @@ def dashboard():
     if session["role"] in STAFF:
         books = get_many("books", order="title")
         loans = db.table("loans").select("status,due_date").execute().data or []
-        today = date.today().isoformat()
+        today = local_now().date().isoformat()
         pending_all = db.table("reservations").select("*, books(title), users(full_name,school_id)").eq("status", "Pending").order("created_at", desc=True).execute().data or []
         approved = db.table("reservations").select("id").eq("status", "Approved").execute().data or []
         equipment_items = db.table("equipment").select("id,status").execute().data or []
         eq_cols = "*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,role)"
         equipment_requests = db.table("equipment_reservations").select(eq_cols).eq("status", "Pending").order("pickup_date").execute().data or []
         equipment_loans = db.table("equipment_loans").select(eq_cols).eq("status", "Borrowed").order("due_date").execute().data or []
-        overdue_equipment = [dict(x, late_days=(date.today() - date.fromisoformat(x["due_date"])).days) for x in equipment_loans if x["due_date"] < today]
+        overdue_equipment = [dict(x, late_days=(local_now().date() - date.fromisoformat(x["due_date"])).days) for x in equipment_loans if x["due_date"] < today]
         stats = {
             "titles": len(books),
             "available": sum(b["available_copies"] for b in books),
@@ -980,7 +1006,7 @@ def reserve(book_id):
             "status", ["Pending", "Approved"]
         ).limit(1).execute().data
 
-        if not pickup_date or not (date.today() <= pickup_date <= date.today() + timedelta(days=14)):
+        if not pickup_date or not (local_now().date() <= pickup_date <= local_now().date() + timedelta(days=14)):
             flash("Choose a pickup date within the next 14 days.", "danger")
 
         elif qty is None:
@@ -1048,7 +1074,6 @@ def history():
 def notifications():
     uid = session["user_id"]
     items = db.table("notifications").select("*").eq("user_id", uid).order("created_at", desc=True).limit(100).execute().data or []
-    db.table("notifications").update({"is_read": True}).eq("user_id", uid).execute()
     return render_template("notifications.html", items=items)
 
 
@@ -1146,10 +1171,10 @@ def issue_book(rid):
     if not b or b["available_copies"] < r["quantity"]:
         flash("Not enough copies available.", "danger")
         return redirect(url_for("manage_reservations"))
-    due = date.today() + timedelta(days=BORROW_DAYS)
+    due = local_now().date() + timedelta(days=BORROW_DAYS)
     loan = db.table("loans").insert({
         "user_id": r["user_id"], "book_id": r["book_id"], "reservation_id": rid,
-        "quantity": r["quantity"], "borrowed_date": date.today().isoformat(),
+        "quantity": r["quantity"], "borrowed_date": local_now().date().isoformat(),
         "due_date": due.isoformat(), "status": "Borrowed"
     }).execute().data[0]
     db.table("books").update({"available_copies": b["available_copies"] - r["quantity"]}).eq("id", b["id"]).execute()
@@ -1175,9 +1200,9 @@ def return_book(loan_id):
         flash("Loan is not active.", "warning")
     else:
         book = get_one("books", loan["book_id"])
-        db.table("loans").update({"status": "Returned", "returned_date": date.today().isoformat()}).eq("id", loan_id).execute()
+        db.table("loans").update({"status": "Returned", "returned_date": local_now().date().isoformat()}).eq("id", loan_id).execute()
         db.table("books").update({"available_copies": book["available_copies"] + loan["quantity"]}).eq("id", book["id"]).execute()
-        loan = enrich({**loan, "status": "Returned", "returned_date": date.today().isoformat()})
+        loan = enrich({**loan, "status": "Returned", "returned_date": local_now().date().isoformat()})
         extra = f" Late fine: {CURRENCY}{loan['fine']:.2f}." if loan["fine"] else ""
         notify(loan["user_id"], "Book returned", f"Your return of '{book['title']}' was recorded.{extra} Thank you.")
         flash("Return recorded." + extra, "success")
@@ -1211,7 +1236,7 @@ def send_reminder(loan_id):
 @require_role(*STAFF)
 def staff_reminders():
     """Show due-soon and overdue book/equipment loans without PostgREST joins."""
-    today = date.today()
+    today = local_now().date()
     items = []
 
     book_rows = db.table("loans").select("*").eq("status", "Borrowed").order("due_date").execute().data or []
@@ -1313,7 +1338,7 @@ def verify():
             rows = db.table("equipment_loans").select("*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,role)").eq("id", equip_id).limit(1).execute().data if equip_id else []
             loan = rows[0] if rows else None
             if loan:
-                loan["is_overdue"] = loan.get("status") == "Borrowed" and loan.get("due_date", "") < date.today().isoformat()
+                loan["is_overdue"] = loan.get("status") == "Borrowed" and loan.get("due_date", "") < local_now().date().isoformat()
         else:
             loan_id = to_int(token.replace("LIBRARY-LOAN-", ""), 0) if token.startswith("LIBRARY-LOAN-") else 0
             if loan_id:
@@ -1528,7 +1553,7 @@ def reserve_equipment(eid):
         due = valid_date(request.form.get("requested_return_date", ""))
         valid_dates = bool(
             pickup and due
-            and date.today() <= pickup <= date.today() + timedelta(days=14)
+            and local_now().date() <= pickup <= local_now().date() + timedelta(days=14)
             and due == pickup + timedelta(days=BORROW_DAYS)
         )
         if valid_dates:
@@ -1542,12 +1567,17 @@ def reserve_equipment(eid):
                     db.table("equipment_reservations")
                     .select("id")
                     .eq("equipment_id", eid)
-                    .in_("status", ["Pending", "Approved", "Issued"])
+                    .in_("status", ["Pending", "Approved"])
                     .limit(1)
                     .execute().data or []
                 )
+                borrowed = (
+                    db.table("equipment_loans").select("id")
+                    .eq("equipment_id", eid).eq("status", "Borrowed")
+                    .limit(1).execute().data or []
+                )
 
-                if existing:
+                if existing or borrowed:
                     flash("This equipment already has an active reservation or loan.", "warning")
                 else:
                     db.table("equipment_reservations").insert({
@@ -1662,7 +1692,7 @@ def manage_equipment_requests():
     for item in requests:
         item.update(after_hours_request_info(item.get("created_at")))
     loans = db.table("equipment_loans").select("*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,email,role,department,course_year)").eq("status", "Borrowed").order("due_date").execute().data or []
-    today = date.today().isoformat()
+    today = local_now().date().isoformat()
     for loan in loans:
         loan["is_overdue"] = loan["due_date"] < today
     return render_template("equipment_requests.html", requests=requests, loans=loans)
@@ -1701,9 +1731,10 @@ def issue_equipment(rid):
     if not r or r.get("status") != "Approved" or not item or item.get("status") != "Reserved":
         flash("Only approved equipment requests can be issued.", "warning")
     else:
-        due = r["requested_return_date"]
+        borrowed_on = local_now().date()
+        due = (borrowed_on + timedelta(days=BORROW_DAYS)).isoformat()
         loan = db.table("equipment_loans").insert({"user_id": r["user_id"], "equipment_id": item["id"],
-            "reservation_id": rid, "borrowed_date": date.today().isoformat(), "due_date": due,
+            "reservation_id": rid, "borrowed_date": borrowed_on.isoformat(), "due_date": due,
             "status": "Borrowed", "condition_out": item.get("condition", "Good")}).execute().data[0]
         db.table("equipment_reservations").update({"status": "Issued"}).eq("id", rid).execute()
         db.table("equipment").update({"status": "Borrowed"}).eq("id", item["id"]).execute()
@@ -1735,7 +1766,7 @@ def return_equipment(loan_id):
         item = get_one("equipment", loan["equipment_id"])
         notes = request.form.get("return_notes", "").strip()
         new_status = "Maintenance" if condition == "Needs Repair" else "Available"
-        db.table("equipment_loans").update({"status": "Returned", "returned_date": date.today().isoformat(),
+        db.table("equipment_loans").update({"status": "Returned", "returned_date": local_now().date().isoformat(),
             "condition_in": condition, "return_notes": notes or None}).eq("id", loan_id).execute()
         db.table("equipment").update({"status": new_status, "condition": condition}).eq("id", loan["equipment_id"]).execute()
         notify(loan["user_id"], "Equipment returned", f"The return of {item['asset_tag'] if item else 'your equipment'} has been recorded.")

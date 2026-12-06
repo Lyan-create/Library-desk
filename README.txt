@@ -4,17 +4,16 @@ SETUP
 1. Back up your Supabase project.
 2. Run schema.sql in the Supabase SQL Editor (if you already did, skip it).
 3. Optional: run schema_patch.sql (unique school ID + faster queries).
-4. Keep your existing .env. New optional settings are listed in .env.example
-   (FINE_PER_DAY, CURRENCY_SYMBOL, MAX_ACTIVE_BOOKS, COOKIE_SECURE, FLASK_DEBUG).
+4. Keep your existing .env. Required email-link settings and optional email-service settings are listed in .env.example (APP_BASE_URL, EMAIL_SERVICE_URL, EMAIL_SERVICE_SECRET).
 5. python -m pip install -r requirements.txt
 6. python app.py   ->   http://127.0.0.1:5000
    (For debug mode, set FLASK_DEBUG=1 in .env.)
 
 FOLDERS
-app.py, templates/ (all pages), static/style.css, static/app.js (dark mode toggle)
+app.py, templates/ (all pages), static/style.css, static/app.js (navigation, password controls, and form validation)
 
 WHAT IT DOES
-- Students and faculty register and log in. Admin creates Librarian/Admin accounts.
+- Admin creates Student and Faculty member accounts and staff accounts. Public self-registration is disabled.
 - Members browse/search books, reserve with a pickup date and quantity, and can cancel.
 - Librarian approves, then issues the book; the due date is set at issue.
 - Dashboard shows borrowed books as due slips with days left, plus overdue/due-soon alerts.
@@ -23,7 +22,7 @@ WHAT IT DOES
 - History page lists all loans, returns, reservations, and late fines.
 - Late fines are calculated per book per day (not stored).
 - QR code per loan; staff look it up on Verify QR (type or scan the code).
-- Dark mode: follows the device setting, and the button in the top bar overrides it.
+- Theme: emerald green and champagne gold are used across login, dashboards, forms, and the Help Center.
 
 SECURITY NOTES
 - Keep .env private; the Supabase service-role key must never reach the browser or GitHub.
@@ -63,10 +62,10 @@ MPC LOGO AND QR CAMERA SCANNER UPDATE
 
 LATEST WEBSITE IMPROVEMENTS
 - MPC logo: static/images/mpc-logo.png is a transparent PNG. The navy canvas is removed; no tile is placed behind the seal.
-- Borrower profiles: registration stores department and course_year for Student and Faculty accounts.
+- Borrower profiles: administrator-created Student and Faculty accounts store department and course_year.
 - Existing Supabase database: run profile_fields_patch.sql in the Supabase SQL Editor once. The columns already shown in your users table are reused.
 - Borrower details: staff reservation and equipment request pages show department and course/year.
-- Personalization: users can choose Blue, Emerald, Violet, Rose, Amber, or Teal and switch Light/Dark mode. Preferences are saved in that browser.
+- UI consistency: the theme and accent pickers were removed; all accounts use the same fixed navy-blue palette and three-font typography system.
 - Mobile passwords: Show/Hide controls are touch-friendly on login and registration.
 - Reservation state: book and equipment cards show the current active request and offer Cancel instead of showing another Reserve/Request button.
 - QR: the Verify QR page includes camera scanning, with manual entry still available.
@@ -88,3 +87,17 @@ This ZIP does not yet activate fingerprint/face sign-in. A true biometric-style 
 SECURITY NOTE - VALIDATION UPDATE
 Set FLASK_SECRET_KEY to a unique random value at least 32 characters long in local .env and Render Environment. Never commit .env or share the secret. Render uses Secure session cookies by default; local HTTP development can keep COOKIE_SECURE=0. See VALIDATION_AUDIT.txt for the validation test checklist and limitations.
 \n\nFORGOT PASSWORD SETUP\n1. Run password_reset_patch.sql once in Supabase SQL Editor.\n2. Configure MAIL_USERNAME, MAIL_PASSWORD (Gmail App Password), and MAIL_DEFAULT_SENDER in Render Environment.\n3. Confirm FLASK_SECRET_KEY, SUPABASE_URL, and SUPABASE_SERVICE_ROLE_KEY are configured.\n4. Redeploy and test using a real registered Staff email address.\n\nFULL SCREEN\nAuthenticated dashboard pages now include a Full screen control. Mobile browsers may limit fullscreen mode; use Chrome/Safari directly rather than an in-app browser if the button is blocked.\n
+
+AUDIT FIX UPDATE
+- Equipment can be requested again after its previous loan has been returned. The duplicate check now considers Pending/Approved requests and currently Borrowed equipment loans, not old Issued reservation records.
+- Manila local date is used for application date calculations.
+- Equipment due dates are calculated from the actual issue date plus the configured borrowing period.
+- Signed-in accounts are rechecked against Supabase on each request; deactivated or role-changed accounts are signed out.
+- CSRF now rejects missing/empty tokens; the scheduled-reminders route uses its own CRON_SECRET bearer check.
+- Email links use APP_BASE_URL in production. Configure APP_BASE_URL, EMAIL_SERVICE_URL, and EMAIL_SERVICE_SECRET in Render.
+- The root schema.sql now includes the core Library Desk tables plus Help Center/support queue tables.
+- Frontend whitespace filtering, mobile navigation focus, flash-message persistence, password reset feedback, and duplicate POST-submit protection were improved.
+- Notifications are no longer marked all-read just by opening the page.
+
+IMPORTANT LIMITATIONS
+This ZIP has not been connected to or tested against your live Supabase project. Back up the database before applying SQL. Multi-table inventory actions still need PostgreSQL RPC transactions/unique constraints to be fully safe under simultaneous staff actions. Login/Help rate limiting, approved-reservation expiry, stored/paid fines, and some lower-priority accessibility/polish findings still require further work. Test every workflow locally before pushing or deploying.

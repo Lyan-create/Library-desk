@@ -102,7 +102,7 @@
   <div class="me">
     <span class="avatar">{{ session.full_name[:1]|upper }}</span>
     <span class="who"><b>{{ session.full_name }}</b><small>{{ session.role }}</small></span>
-    <form class="inline" method="post" action="{{ url_for('logout') }}" onsubmit="return confirm('Are you sure you want to log out?')">
+    <form class="inline" method="post" action="{{ url_for('logout') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <button class="btn icon sm" type="submit" aria-label="Log out" title="Log out">{{ icon('logout') }}</button>
     </form>
@@ -114,16 +114,7 @@
 <header class="top no-print">
   {% if session.user_id %}
   <button type="button" class="btn ghost sm menu-btn" id="nav-toggle" aria-label="Open navigation" aria-controls="side" aria-expanded="false" title="Open navigation">
-    {% set page_icons = {
-      'dashboard':'dash', 'books':'book', 'equipment_catalog':'laptop',
-      'history':'history', 'equipment_history':'history', 'notifications':'bell',
-      'manage_reservations':'clipboard', 'manage_books':'package',
-      'manage_equipment':'laptop', 'manage_equipment_requests':'inbox',
-      'staff_reminders':'bell', 'care_reminders':'alert', 'verify':'qr', 'manage_users':'users',
-      'reserve':'book', 'reserve_equipment':'laptop',
-      'loan_qr':'qr', 'equipment_qr':'qr', 'edit_user':'library'
-    } %}
-    {{ icon(page_icons.get(request.endpoint, 'library')) }}
+    {{ icon('menu') }} <span>Menu</span>
   </button>
   <span class="crumb">{{ self.title() }}</span>
   {% else %}

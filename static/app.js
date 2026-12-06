@@ -28,23 +28,23 @@
       if (event.key === ' ' || event.code === 'Space') event.preventDefault();
     });
     field.addEventListener('beforeinput', function (event) {
-      if (typeof event.data === 'string' && /\\s/.test(event.data)) {
+      if (typeof event.data === 'string' && /\s/.test(event.data)) {
         event.preventDefault();
       }
     });
     field.addEventListener('paste', function (event) {
       var clipboard = event.clipboardData || window.clipboardData;
       var pasted = clipboard ? clipboard.getData('text') : '';
-      if (/\\s/.test(pasted)) {
+      if (/\s/.test(pasted)) {
         event.preventDefault();
       }
     });
     field.addEventListener('input', function () {
-      if (/\\s/.test(field.value)) {
+      if (/\s/.test(field.value)) {
         var start = typeof field.selectionStart === 'number' ? field.selectionStart : field.value.length;
         var end = typeof field.selectionEnd === 'number' ? field.selectionEnd : field.value.length;
-        var before = field.value.slice(0, start).replace(/\\s/g, '').length;
-        field.value = field.value.replace(/\\s/g, '');
+        var before = field.value.slice(0, start).replace(/\s/g, '').length;
+        field.value = field.value.replace(/\s/g, '');
         if (typeof field.setSelectionRange === 'function' && /^(text|search|url|tel|password)$/i.test(field.type)) {
           field.setSelectionRange(before, before);
         }
@@ -69,6 +69,13 @@
   // Mobile sidebar.
   function nav(open) {
     d.body.classList.toggle('nav-open', open);
+    if (nt) nt.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      var firstLink = d.querySelector('#side .nav a');
+      if (firstLink) firstLink.focus();
+    } else if (nt && d.activeElement && d.activeElement.closest && d.activeElement.closest('#side')) {
+      nt.focus();
+    }
   }
   var nt = d.getElementById('nav-toggle');
   var sc = d.getElementById('scrim');
@@ -76,7 +83,6 @@
     nt.addEventListener('click', function () {
       var open = !d.body.classList.contains('nav-open');
       nav(open);
-      nt.setAttribute('aria-expanded', open ? 'true' : 'false');
       nt.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
     });
   }
@@ -86,16 +92,18 @@
       if (nt) {
         nt.setAttribute('aria-expanded', 'false');
         nt.setAttribute('aria-label', 'Open navigation menu');
+        nt.focus();
       }
     });
   }
   d.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') nav(false);
+    if (event.key === 'Escape' && d.body.classList.contains('nav-open')) nav(false);
   });
 
   // Auto-dismiss temporary Flask flash messages; persistent dashboard alerts remain.
   d.querySelectorAll('.flash').forEach(function (notice) {
-    notice.setAttribute('role', 'status');
+    var isError = /danger|error|warning/i.test(notice.className);
+    notice.setAttribute('role', isError ? 'alert' : 'status');
     notice.style.transition = 'opacity .25s ease, transform .25s ease';
     notice.style.position = 'relative';
     var close = d.createElement('button');
@@ -115,11 +123,25 @@
       }, 260);
     }
     close.addEventListener('click', dismiss);
-    timer = window.setTimeout(dismiss, /danger|error/i.test(notice.className) ? 10000 : 6000);
+    if (!isError) timer = window.setTimeout(dismiss, 6000);
     notice.addEventListener('mouseenter', function () { window.clearTimeout(timer); });
-    notice.addEventListener('mouseleave', function () { timer = window.setTimeout(dismiss, 2500); });
+    notice.addEventListener('mouseleave', function () { if (!isError) timer = window.setTimeout(dismiss, 2500); });
     notice.addEventListener('focusin', function () { window.clearTimeout(timer); });
-    notice.addEventListener('focusout', function () { timer = window.setTimeout(dismiss, 2500); });
+    notice.addEventListener('focusout', function () { if (!isError) timer = window.setTimeout(dismiss, 2500); });
+  });
+
+  // Prevent accidental duplicate POSTs while the server is processing a request.
+  d.querySelectorAll('form[method="post" i]').forEach(function (form) {
+    form.addEventListener('submit', function (event) {
+      if (event.defaultPrevented || form.dataset.submitting === 'true') return;
+      var submitter = event.submitter || form.querySelector('button[type="submit"], input[type="submit"]');
+      if (!submitter || submitter.disabled) return;
+      form.dataset.submitting = 'true';
+      form.setAttribute('aria-busy', 'true');
+      submitter.disabled = true;
+      if (submitter.tagName === 'BUTTON') submitter.textContent = 'Working…';
+      else submitter.value = 'Working…';
+    });
   });
 
   // Add accessible labels when tables collapse into stacked rows on small screens.
