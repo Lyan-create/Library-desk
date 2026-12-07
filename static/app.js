@@ -66,6 +66,23 @@
     });
   });
 
+
+  // Catalogue lists initially show five items. Users can progressively reveal more.
+  d.querySelectorAll('[data-show-more]').forEach(function (button) {
+    var list = d.getElementById(button.getAttribute('data-show-more'));
+    if (!list) return;
+    var items = Array.from(list.querySelectorAll('[data-list-item]'));
+    var limit = parseInt(list.getAttribute('data-limit-list') || '5', 10);
+    var shown = Math.min(limit, items.length);
+    function updateList() {
+      items.forEach(function (item, index) { item.hidden = index >= shown; });
+      button.hidden = shown >= items.length;
+      if (shown < items.length) button.textContent = 'Show more (' + (items.length - shown) + ' remaining)';
+    }
+    button.addEventListener('click', function () { shown = Math.min(shown + limit, items.length); updateList(); });
+    updateList();
+  });
+
   // Mobile sidebar.
   function nav(open) {
     d.body.classList.toggle('nav-open', open);

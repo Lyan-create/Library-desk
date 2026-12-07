@@ -29,7 +29,8 @@ FINE_PER_DAY = float(os.getenv("FINE_PER_DAY", "5"))        # per book, per late
 CURRENCY = os.getenv("CURRENCY_SYMBOL", "₱")
 MAX_ACTIVE = int(os.getenv("MAX_ACTIVE_BOOKS", "5"))         # pending + approved reservations + borrowed loans
 REMIND_DAYS = 3
-STAFF = ("Admin", "Librarian")
+NOTIFICATION_RETENTION_DAYS = max(1, int(os.getenv("NOTIFICATION_RETENTION_DAYS", "90")))
+STAFF = ("Admin", "Librarian", "Support")  # legacy Support accounts use the standard library-personnel dashboard
 SUPPORT_ROLE = "Support"
 MEMBERS = ("Student", "Faculty")
 
@@ -371,6 +372,15 @@ def sync_reminders(uid, active_loans):
         if not exists:
             notify(uid, title, msg)
 
+
+def purge_old_notifications():
+    """Delete notifications older than the configured retention period."""
+    cutoff = (local_now() - timedelta(days=NOTIFICATION_RETENTION_DAYS)).astimezone(timezone.utc).isoformat()
+    old_rows = db.table("notifications").select("id").lt("created_at", cutoff).execute().data or []
+    if old_rows:
+        db.table("notifications").delete().lt("created_at", cutoff).execute()
+    return len(old_rows)
+
 def active_count(uid):
     res = db.table("reservations").select("quantity").eq("user_id", uid).in_("status", ["Pending", "Approved"]).execute().data or []
     loans = db.table("loans").select("quantity").eq("user_id", uid).eq("status", "Borrowed").execute().data or []
@@ -476,16 +486,23 @@ def home():
 def register():
     if request.method == "POST":
         f = request.form
-        name, school_id = f.get("full_name", "").strip(), f.get("school_id", "").strip()
+        first_name = f.get("first_name", "").strip()
+        middle_name = f.get("middle_name", "").strip()
+        surname = f.get("surname", "").strip()
+        name_parts = [part for part in (first_name, middle_name, surname) if part]
+        name = " ".join(name_parts)
+        school_id = f.get("school_id", "").strip()
         raw_username, raw_email = f.get("username", ""), f.get("email", "")
         username, email = raw_username, raw_email.lower()
         password, role = f.get("password", ""), f.get("role", "")
-        if (not all([name, school_id, username, email, password]) or role not in MEMBERS
+        valid_name_parts = (valid_person_name(first_name) and valid_person_name(surname)
+                            and (not middle_name or valid_person_name(middle_name)))
+        if (not all([first_name, surname, school_id, username, email, password]) or role not in MEMBERS
                 or any(ch.isspace() for ch in raw_username) or any(ch.isspace() for ch in raw_email)
-                or not valid_email(email) or not valid_person_name(name)
-                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", username)
-                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]{1,29}", school_id)):
-            flash("Check your details. Use a valid email, school ID, and username (3–30 letters, numbers, dots, underscores, or hyphens).", "danger")
+                or not valid_email(email) or not valid_name_parts
+                or not re.fullmatch(r"[0-9]{1,7}", school_id)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", username)):
+            flash("Check the required fields. Names must be valid, School ID must contain up to 7 digits only, and username/email must be valid.", "danger")
         elif (len(password) < 10 or len(password) > 128 or any(ch.isspace() for ch in password)
               or not re.search(r"[A-Z]", password) or not re.search(r"[a-z]", password)
               or not re.search(r"[0-9]", password) or not re.search(r"[^A-Za-z0-9\s]", password)):
@@ -499,16 +516,16 @@ def register():
                 year_level = f.get("year_level", "").strip()
                 text_field_pattern = r"[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .&()/,'-]{0,99}"
                 year_level_pattern = r"[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 .&()/,'-]{0,99}"
-                if (not department or not course or not year_level
-                        or not re.fullmatch(text_field_pattern, department)
-                        or not re.fullmatch(text_field_pattern, course)
-                        or not re.fullmatch(year_level_pattern, year_level)):
-                    raise ValueError("Department and course must use letters and ordinary punctuation only. Year level may include numbers (for example, 1st Year).")
-                course_year = f"{course} - {year_level}"
+                if ((department and not re.fullmatch(text_field_pattern, department))
+                        or (course and not re.fullmatch(text_field_pattern, course))
+                        or (year_level and not re.fullmatch(year_level_pattern, year_level))):
+                    raise ValueError("Department and course must use letters and ordinary punctuation only. Year level may include numbers.")
+                academic_parts = [part for part in (course, year_level) if part]
+                course_year = " - ".join(academic_parts) or None
                 db.table("users").insert({
                     "full_name": name, "school_id": school_id, "username": username,
                     "email": email, "password_hash": generate_password_hash(password),
-                    "role": role, "department": department, "course_year": course_year,
+                    "role": role, "department": department or None, "course_year": course_year,
                     "is_active": True
                 }).execute()
                 flash("Account created. You can now log in.", "success")
@@ -634,6 +651,8 @@ def make_ticket_number():
 
 @app.route("/help", methods=["GET", "POST"])
 def help_center():
+    # The Help Center feature has been removed from the current user interface.
+    return redirect(url_for("dashboard") if session.get("user_id") else url_for("login"))
     if session.get("role") == SUPPORT_ROLE:
         return redirect(url_for("support_dashboard"))
     prefill = {"full_name": "", "email": ""}
@@ -700,6 +719,8 @@ def help_center():
 
 @app.route("/help/track/<token>")
 def track_ticket(token):
+    # Legacy ticket links are no longer part of the current Library Desk interface.
+    return redirect(url_for("dashboard") if session.get("user_id") else url_for("login"))
     token_hash = hashlib.sha256(token.encode()).hexdigest()
     rows = db.table("support_tickets").select("*").eq("access_token_hash", token_hash).limit(1).execute().data or []
     ticket = rows[0] if rows else None
@@ -725,6 +746,7 @@ def track_ticket(token):
 @require_login
 @require_role("Support")
 def support_dashboard():
+    return redirect(url_for("dashboard"))
     all_tickets = db.table("support_tickets").select(
         "id,ticket_number,queue_number,full_name,email,category,status,created_at"
     ).order("created_at", desc=True).execute().data or []
@@ -756,6 +778,7 @@ def support_dashboard():
 @require_login
 @require_role("Support")
 def support_ticket_detail(ticket_id):
+    return redirect(url_for("dashboard"))
     ticket = get_one("support_tickets", ticket_id)
     if not ticket:
         abort(404)
@@ -842,6 +865,7 @@ def support_ticket_detail(ticket_id):
 @require_login
 @require_role("Support")
 def support_reminders():
+    return redirect(url_for("dashboard"))
     if request.method == "POST":
         title = request.form.get("title", "").strip()
         note = request.form.get("note", "").strip()
@@ -862,6 +886,7 @@ def support_reminders():
 @require_login
 @require_role("Support")
 def complete_support_reminder(reminder_id):
+    return redirect(url_for("dashboard"))
     db.table("support_reminders").update({"is_done": True}).eq("id", reminder_id).execute()
     flash("Reminder marked as taken care of.", "success")
     return redirect(url_for("support_reminders"))
@@ -876,6 +901,7 @@ def scheduled_reminders():
         abort(403)
     today = local_now().date()
     sent = 0
+    deleted_notifications = purge_old_notifications()
     # Book loans
     books = db.table("loans").select("id,user_id,due_date,status,books(title)").eq("status", "Borrowed").execute().data or []
     for loan in books:
@@ -904,7 +930,8 @@ def scheduled_reminders():
         exists = db.table("notifications").select("id").eq("user_id",loan["user_id"]).eq("message",msg).limit(1).execute().data or []
         if not exists:
             notify(loan["user_id"], title, msg); sent += 1
-    return {"ok": True, "notifications_sent": sent}
+    return {"ok": True, "notifications_sent": sent, "old_notifications_deleted": deleted_notifications,
+            "notification_retention_days": NOTIFICATION_RETENTION_DAYS}
 
 @app.route("/logout", methods=["POST"])
 @require_login
@@ -917,36 +944,33 @@ def logout():
 @app.route("/dashboard")
 @require_login
 def dashboard():
-    if session.get("role") == SUPPORT_ROLE:
-        return redirect(url_for("support_dashboard"))
     if session["role"] in STAFF:
+        # The overview uses aggregate counts only; borrower identity details are loaded
+        # inside the relevant reservation and transaction pages, not on the dashboard.
         books = get_many("books", order="title")
         loans = db.table("loans").select("status,due_date").execute().data or []
         today = local_now().date().isoformat()
-        pending_all = db.table("reservations").select("*, books(title), users(full_name,school_id)").eq("status", "Pending").order("created_at", desc=True).execute().data or []
+        pending_rows = db.table("reservations").select("id").eq("status", "Pending").execute().data or []
         approved = db.table("reservations").select("id").eq("status", "Approved").execute().data or []
         equipment_items = db.table("equipment").select("id,status").execute().data or []
-        eq_cols = "*, equipment(asset_tag,equipment_type,brand,model), users(full_name,school_id,role)"
-        equipment_requests = db.table("equipment_reservations").select(eq_cols).eq("status", "Pending").order("pickup_date").execute().data or []
-        equipment_loans = db.table("equipment_loans").select(eq_cols).eq("status", "Borrowed").order("due_date").execute().data or []
-        overdue_equipment = [dict(x, late_days=(local_now().date() - date.fromisoformat(x["due_date"])).days) for x in equipment_loans if x["due_date"] < today]
+        equipment_pending = db.table("equipment_reservations").select("id").eq("status", "Pending").execute().data or []
+        equipment_loans = db.table("equipment_loans").select("due_date").eq("status", "Borrowed").execute().data or []
         stats = {
             "titles": len(books),
             "available": sum(b["available_copies"] for b in books),
             "borrowed": sum(x["status"] == "Borrowed" for x in loans),
-            "pending": len(pending_all),
+            "pending": len(pending_rows),
             "ready": len(approved),
             "overdue": sum(x["status"] == "Borrowed" and x["due_date"] < today for x in loans),
             "equipment_total": len(equipment_items),
             "equipment_available": sum(x["status"] == "Available" for x in equipment_items),
             "equipment_borrowed": sum(x["status"] == "Borrowed" for x in equipment_items),
-            "equipment_pending": len(equipment_requests),
-            "equipment_overdue": len(overdue_equipment),
+            "equipment_pending": len(equipment_pending),
+            "equipment_overdue": sum(bool(x.get("due_date") and x["due_date"] < today) for x in equipment_loans),
             "equipment_reserved": sum(x["status"] == "Reserved" for x in equipment_items),
             "copies_total": sum(b["total_copies"] for b in books),
         }
-        return render_template("staff_dashboard.html", stats=stats, reservations=pending_all[:8],
-                               equipment_requests=equipment_requests[:8], overdue_equipment=overdue_equipment[:8])
+        return render_template("staff_dashboard.html", stats=stats)
 
     uid = session["user_id"]
     loans = [enrich(x) for x in db.table("loans").select("*, books(title,author)").eq("user_id", uid).order("created_at", desc=True).execute().data or []]
@@ -1073,8 +1097,11 @@ def history():
 @require_role(*MEMBERS)
 def notifications():
     uid = session["user_id"]
+    deleted = purge_old_notifications()
+    if deleted and request.args.get("refreshed") != "1":
+        return redirect(url_for("notifications", refreshed="1"))
     items = db.table("notifications").select("*").eq("user_id", uid).order("created_at", desc=True).limit(100).execute().data or []
-    return render_template("notifications.html", items=items)
+    return render_template("notifications.html", items=items, retention_days=NOTIFICATION_RETENTION_DAYS)
 
 
 # ---------- staff ----------
@@ -1366,7 +1393,10 @@ def loan_qr(loan_id):
 def manage_users():
     if request.method == "POST":
         f = request.form
-        staff_name = f.get("full_name", "").strip()
+        staff_first = f.get("first_name", "").strip()
+        staff_middle = f.get("middle_name", "").strip()
+        staff_surname = f.get("surname", "").strip()
+        staff_name = " ".join(part for part in (staff_first, staff_middle, staff_surname) if part)
         raw_staff_username = f.get("username", "")
         raw_staff_email = f.get("email", "")
         staff_username = raw_staff_username
@@ -1375,12 +1405,14 @@ def manage_users():
         strong_password = (10 <= len(staff_password) <= 128 and not any(ch.isspace() for ch in staff_password)
             and re.search(r"[A-Z]", staff_password) and re.search(r"[a-z]", staff_password)
             and re.search(r"[0-9]", staff_password) and re.search(r"[^A-Za-z0-9\s]", staff_password))
+        valid_staff_name = (valid_person_name(staff_first) and valid_person_name(staff_surname)
+                            and (not staff_middle or valid_person_name(staff_middle)))
         if (not strong_password
-                or f.get("role") not in (*STAFF, SUPPORT_ROLE)
+                or f.get("role") not in ("Admin", "Librarian")
                 or any(ch.isspace() for ch in raw_staff_username)
                 or any(ch.isspace() for ch in raw_staff_email)
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", staff_username)
-                or not valid_person_name(staff_name) or not valid_email(staff_email)):
+                or not valid_staff_name or not valid_email(staff_email)):
             flash("Check the name, email, username, role, and password. Password needs 10+ characters with no spaces, uppercase, lowercase, a number, and a special character.", "danger")
         else:
             try:
@@ -1399,7 +1431,7 @@ def manage_users():
                 app.logger.exception("Admin could not create staff account (role=%s, username=%s).", f.get("role"), staff_username)
                 flash("Could not create the account. Check Render logs for the database error; the username or email may already exist, or the database role constraint may need updating.", "danger")
         return redirect(url_for("manage_users"))
-    return render_template("manage_users.html", users=get_many("users", "id,username,full_name,email,role,department,course_year,is_active"))
+    return render_template("manage_users.html", users=get_many("users", "id,username,full_name,email,school_id,role,department,course_year,is_active,created_at"))
 
 @app.route("/staff/users/<int:uid>/edit", methods=["GET", "POST"])
 @require_login
@@ -1421,16 +1453,16 @@ def edit_user(uid):
         year_level = f.get("year_level", "").strip()
         text_field_pattern = r"[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ .&()/,'-]{0,99}"
         year_level_pattern = r"[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 .&()/,'-]{0,99}"
-        if (not re.fullmatch(text_field_pattern, department)
-                or not re.fullmatch(text_field_pattern, course)
-                or not re.fullmatch(year_level_pattern, year_level)):
-            flash("Enter a valid department, course, and year level. Department and course must not contain numbers.", "danger")
+        if ((department and not re.fullmatch(text_field_pattern, department))
+                or (course and not re.fullmatch(text_field_pattern, course))
+                or (year_level and not re.fullmatch(year_level_pattern, year_level))):
+            flash("Enter valid academic details. These fields may be left blank.", "danger")
             return render_template("edit_user.html", user=user, department=department,
                                    course=course, year_level=year_level)
         try:
             db.table("users").update({
-                "department": department,
-                "course_year": f"{course} - {year_level}"
+                "department": department or None,
+                "course_year": " - ".join(part for part in (course, year_level) if part) or None
             }).eq("id", uid).execute()
             flash("User academic details updated successfully.", "success")
             return redirect(url_for("manage_users"))

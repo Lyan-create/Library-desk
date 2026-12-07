@@ -1,83 +1,29 @@
 {% extends "base.html" %}
-{% from "_macros.html" import badge, post_button, icon, kpi, seg %}
-{% block title %}Dashboard{% endblock %}
+{% from "_macros.html" import kpi, icon %}
+{% block title %}Library Desk Dashboard{% endblock %}
 {% block content %}
-<div class="page-head">
-  <div><h1>Admin dashboard</h1><p class="muted">Library and equipment activity at a glance.</p></div>
-  <div class="head-actions">
-    <a class="btn ghost" href="{{ url_for('dashboard') }}">{{ icon('refresh') }}Refresh</a>
-    <a class="btn ghost" href="{{ url_for('verify') }}">{{ icon('qr') }}Verify QR</a>
-    <a class="btn" href="{{ url_for('manage_books') }}">{{ icon('plus') }}Add book</a>
-  </div>
+<div class="page-head"><div><p class="eyebrow">LIBRARY MANAGEMENT</p><h1>Library Desk Dashboard</h1><p class="muted">Overview of library collections, reservations, and equipment activity.</p></div><div class="head-actions"><a class="btn ghost" href="{{ url_for('dashboard') }}">{{ icon('refresh') }}Refresh</a><a class="btn ghost" href="{{ url_for('verify') }}">{{ icon('qr') }}Verify QR</a></div></div>
+<p class="eyebrow">Book collection</p><div class="kpis">
+{{ kpi('Book titles', stats.titles, 'book', 'blue', stats.copies_total ~ ' total copies', url_for('manage_books')) }}
+{{ kpi('Available copies', stats.available, 'package', 'green', 'Ready for borrowing', url_for('manage_books')) }}
+{{ kpi('Active loans', stats.borrowed, 'clipboard', 'violet', 'Currently borrowed', url_for('manage_reservations')) }}
+{{ kpi('Pending reservations', stats.pending, 'clock', 'amber', 'Awaiting review', url_for('manage_reservations')) }}
+{{ kpi('Approved reservations', stats.ready, 'check', 'green', 'Ready for issuance', url_for('manage_reservations')) }}
+{{ kpi('Overdue books', stats.overdue, 'alert', 'red' if stats.overdue else 'green', 'Require return follow-up', url_for('staff_reminders')) }}
 </div>
-
-<p class="eyebrow">Library statistics</p>
-<div class="kpis">
-  {{ kpi('Titles', stats.titles, 'book', 'blue', stats.copies_total ~ ' total copies', url_for('manage_books')) }}
-  {{ kpi('Copies on shelf', stats.available, 'package', 'green', 'Ready to lend', url_for('manage_books')) }}
-  {{ kpi('Borrowed', stats.borrowed, 'clipboard', 'violet', 'Active loans', url_for('manage_reservations')) }}
-  {{ kpi('Awaiting review', stats.pending, 'clock', 'amber', 'Pending reservations', url_for('manage_reservations')) }}
-  {{ kpi('Ready to issue', stats.ready, 'check', 'green', 'Approved reservations', url_for('manage_reservations')) }}
-  {{ kpi('Overdue', stats.overdue, 'alert', 'red' if stats.overdue else 'green', 'Books past due', url_for('staff_reminders')) }}
+<p class="eyebrow">Equipment collection</p><div class="kpis">
+{{ kpi('Registered equipment', stats.equipment_total, 'laptop', 'blue', 'Library devices', url_for('manage_equipment')) }}
+{{ kpi('Available equipment', stats.equipment_available, 'check', 'green', 'Ready to reserve', url_for('manage_equipment')) }}
+{{ kpi('Borrowed equipment', stats.equipment_borrowed, 'clipboard', 'violet', 'Currently issued', url_for('manage_equipment_requests')) }}
+{{ kpi('Pending equipment requests', stats.equipment_pending, 'inbox', 'amber', 'Awaiting review', url_for('manage_equipment_requests')) }}
+{{ kpi('Overdue equipment', stats.equipment_overdue, 'alert', 'red' if stats.equipment_overdue else 'green', 'Require return follow-up', url_for('staff_reminders')) }}
 </div>
-
-<p class="eyebrow">Laptop and equipment statistics</p>
-<div class="kpis">
-  {{ kpi('Registered devices', stats.equipment_total, 'laptop', 'blue', '', url_for('manage_equipment')) }}
-  {{ kpi('Available', stats.equipment_available, 'check', 'green', 'Ready to borrow', url_for('manage_equipment')) }}
-  {{ kpi('Borrowed', stats.equipment_borrowed, 'clipboard', 'violet', 'Currently out', url_for('manage_equipment_requests')) }}
-  {{ kpi('Pending requests', stats.equipment_pending, 'inbox', 'amber', 'Need review', url_for('manage_equipment_requests')) }}
-  {{ kpi('Overdue', stats.equipment_overdue, 'alert', 'red' if stats.equipment_overdue else 'green', 'Devices past due', url_for('staff_reminders')) }}
-</div>
-
-<div class="cols" style="margin-top:1rem">
-  <section class="card pad"><h2>Book copies</h2>
-    {{ seg([('On shelf', stats.available, 'green'), ('Borrowed', stats.copies_total - stats.available, 'violet')]) }}</section>
-  <section class="card pad"><h2>Equipment status</h2>
-    {{ seg([('Available', stats.equipment_available, 'green'), ('Reserved', stats.equipment_reserved, 'amber'), ('Borrowed', stats.equipment_borrowed, 'violet'), ('Other', stats.equipment_total - stats.equipment_available - stats.equipment_reserved - stats.equipment_borrowed, 'gray')]) }}</section>
-</div>
-
-<div class="cols" style="margin-top:1rem">
-  <section class="card">
-    <header class="card-h"><h2>{{ icon('clipboard') }}Pending reservations <span class="count">{{ stats.pending }}</span></h2>
-      <a class="link" href="{{ url_for('manage_reservations') }}">View all {{ icon('arrow') }}</a></header>
-    {% if reservations %}<div class="table-wrap"><table>
-      <thead><tr><th>Member</th><th>Book</th><th>Copies</th><th>Pickup</th><th></th></tr></thead>
-      <tbody>{% for r in reservations %}<tr>
-        <td><strong>{{ r.users.full_name }}</strong><br><span class="small muted">{{ r.users.school_id }}</span></td>
-        <td>{{ r.books.title }}</td><td>{{ r.quantity }}</td><td>{{ r.pickup_date }}</td>
-        <td class="actions">{{ post_button(url_for('reservation_action', rid=r.id, action='approve'), 'Approve') }}
-          {{ post_button(url_for('reservation_action', rid=r.id, action='reject'), 'Reject', 'btn danger sm') }}</td></tr>{% endfor %}</tbody></table></div>
-    {% else %}<div class="empty">No reservations are waiting for review.</div>{% endif %}
-  </section>
-
-  <section class="card">
-    <header class="card-h"><h2>{{ icon('inbox') }}Pending laptop requests <span class="count">{{ stats.equipment_pending }}</span></h2>
-      <a class="link" href="{{ url_for('manage_equipment_requests') }}">View all {{ icon('arrow') }}</a></header>
-    {% if equipment_requests %}<div class="table-wrap"><table>
-      <thead><tr><th>Borrower</th><th>Equipment</th><th>Pickup</th><th>Return by</th><th></th></tr></thead>
-      <tbody>{% for r in equipment_requests %}<tr>
-        <td><strong>{{ r.users.full_name }}</strong><br><span class="small muted">{{ r.users.school_id }} · {{ r.users.role }}</span></td>
-        <td>{{ r.equipment.brand }} {{ r.equipment.model }}<br><span class="small muted">{{ r.equipment.asset_tag }}</span></td>
-        <td>{{ r.pickup_date }}</td><td>{{ r.requested_return_date }}</td>
-        <td class="actions">{{ post_button(url_for('equipment_request_action', rid=r.id, action='approve'), 'Approve') }}
-          {{ post_button(url_for('equipment_request_action', rid=r.id, action='reject'), 'Reject', 'btn danger sm') }}</td></tr>{% endfor %}</tbody></table></div>
-    {% else %}<div class="empty">No laptop requests are waiting for review.</div>{% endif %}
-  </section>
-</div>
-
-<section class="card" style="margin-top:1rem">
-  <header class="card-h"><h2>{{ icon('alert') }}Overdue equipment <span class="count {{ 'bad' if stats.equipment_overdue }}">{{ stats.equipment_overdue }}</span></h2>
-    <a class="link" href="{{ url_for('manage_equipment_requests') }}">Manage returns {{ icon('arrow') }}</a></header>
-  {% if overdue_equipment %}<div class="table-wrap"><table>
-    <thead><tr><th>Borrower</th><th>Equipment</th><th>Borrowed</th><th>Was due</th><th>Status</th><th></th></tr></thead>
-    <tbody>{% for l in overdue_equipment %}<tr>
-      <td><strong>{{ l.users.full_name }}</strong><br><span class="small muted">{{ l.users.school_id }} · {{ l.users.role }}</span></td>
-      <td>{{ l.equipment.brand }} {{ l.equipment.model }}<br><span class="small muted">{{ l.equipment.asset_tag }}</span></td>
-      <td>{{ l.borrowed_date }}</td><td>{{ l.due_date }}</td>
-      <td><span class="badge b-overdue">{{ l.late_days }} {{ 'day' if l.late_days == 1 else 'days' }} late</span></td>
-      <td class="actions"><a class="btn ghost sm" href="{{ url_for('equipment_loan_qr', loan_id=l.id) }}">QR</a>
-        {{ post_button(url_for('remind_equipment', loan_id=l.id), 'Send reminder') }}</td></tr>{% endfor %}</tbody></table></div>
-  {% else %}<div class="empty">No equipment is overdue. Everything is on schedule.</div>{% endif %}
-</section>
+<section class="card pad" style="margin-top:1rem"><h2>Library operations</h2><p class="muted">Choose a task below to manage library records and transactions. Personal borrower details are available inside the relevant transaction pages.</p><div class="grid-2">
+<a class="btn" href="{{ url_for('manage_reservations') }}">Review book reservations and loans</a>
+<a class="btn" href="{{ url_for('manage_equipment_requests') }}">Review equipment requests</a>
+<a class="btn" href="{{ url_for('manage_books') }}">Manage book inventory</a>
+<a class="btn" href="{{ url_for('manage_equipment') }}">Manage equipment inventory</a>
+<a class="btn ghost" href="{{ url_for('staff_reminders') }}">Open return reminders</a>
+{% if session.role == 'Admin' %}<a class="btn ghost" href="{{ url_for('manage_users') }}">Manage user accounts</a>{% endif %}
+</div></section>
 {% endblock %}

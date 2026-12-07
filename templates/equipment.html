@@ -22,8 +22,8 @@
 
 {% if items %}
 <p class="muted small"><strong>{{ n_avail }}</strong> available of {{ items|length }} devices shown</p>
-<div class="cards devs">{% for item in items %}
-  <article class="book dev {{ 'off' if item.status != 'Available' }}">
+<div class="cards devs" id="equipment-list" data-limit-list="5">{% for item in items %}
+  <article data-list-item class="book dev {{ 'off' if item.status != 'Available' }}">
     <div class="dev-top"><span class="dev-ic">{{ icon('laptop') }}</span><div><span class="cat">{{ item.equipment_type }}</span><h3>{{ item.brand }} {{ item.model }}</h3><span class="muted small">Asset tag {{ item.asset_tag }}</span></div></div>
     <div class="grow">{% if item.specifications %}{{ specs(item.specifications) }}{% else %}<p class="muted small">Details not listed yet. Ask the library desk.</p>{% endif %}</div>
     <div class="dev-foot"><span>{{ badge(item.status) }}</span><span class="muted small">Condition: {{ item.condition }}</span></div>
@@ -36,6 +36,6 @@
       </div>
     {% elif item.status == 'Available' and session.role in member_roles %}<a class="btn" href="{{ url_for('reserve_equipment', eid=item.id) }}">Request to borrow</a>
     {% elif item.status != 'Available' %}<span class="btn ghost" aria-disabled="true">Not available right now</span>{% endif %}
-  </article>{% endfor %}</div>
-{% else %}<div class="empty">{% if q or kind %}No equipment matches your search. Try clearing the search filters.{% else %}No laptops or equipment are registered in the local database yet. The library admin must add the real devices under Manage Equipment, including brand, model, specifications, condition, and status. Once saved as Available, they will appear here for members to view and reserve.{% endif %}{% if session.role in staff_roles %}<p><a class="btn" href="{{ url_for('manage_equipment') }}">Manage equipment / Add laptop</a></p>{% endif %}</div>{% endif %}
+  </article>{% endfor %}</div><button class="btn ghost sm" type="button" data-show-more="equipment-list" style="margin-top:12px">Show more equipment</button>
+{% else %}<div class="empty">{% if q or kind %}No equipment matches your search. Try clearing the search filters.{% else %}No laptops or equipment are currently available to display. Please check again later or contact library personnel.{% endif %}{% if session.role in staff_roles %}<p><a class="btn" href="{{ url_for('manage_equipment') }}">Manage equipment / Add laptop</a></p>{% endif %}</div>{% endif %}
 {% endblock %}

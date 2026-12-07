@@ -3,19 +3,26 @@
 {% block title %}Return reminders{% endblock %}
 {% block content %}
 <div class="page-head"><h1>Return reminders</h1></div>
-<p class="muted">Books and equipment that are overdue or due within 3 days. Members also see reminders on their dashboard. Send a reminder to add a notification to their account.</p>
+<p class="muted">Books and equipment that are overdue or due within 3 days. Search or sort the list to find other records.</p>
 {% if items %}
-<div class="table-wrap"><table>
-  <thead><tr><th>Member</th><th>Email</th><th>Borrowed item</th><th>Due</th><th>Status</th><th></th></tr></thead>
-  <tbody>{% for l in items %}
-    <tr>
-      <td>{{ (l.users or {}).get('full_name') or 'Deleted User' }}<br><span class="small muted">{{ (l.users or {}).get('school_id') or 'Historical account' }}</span></td>
-      <td class="small">{{ (l.users or {}).get('email') or '—' }}</td>
-      <td>{{ l.item_name }} <span class="small muted">({{ 'Laptop/equipment' if l.reminder_kind == 'equipment' else 'Book' }})</span></td>
-      <td>{{ l.due_date }}</td>
-      <td>{% if l.is_overdue %}<span class="badge b-overdue">{{ l.late_days }} days late</span>{% elif l.days_left == 0 %}<span class="badge b-approved">Due today</span>{% else %}<span class="badge b-approved">Due in {{ l.days_left }} days</span>{% endif %}</td>
-      <td class="actions">{% if l.reminder_kind == 'equipment' %}{{ post_button(url_for('remind_equipment', loan_id=l.id), 'Send reminder') }}{% else %}{{ post_button(url_for('send_reminder', loan_id=l.id), 'Send reminder') }}{% endif %}</td>
-    </tr>
-  {% endfor %}</tbody></table></div>
+<div class="panel row" style="align-items:end;margin-bottom:1rem">
+  <div class="field" style="flex:2;min-width:220px"><label for="reminder-search">Search reminders</label><input id="reminder-search" type="search" list="reminder-suggestions" placeholder="Member name, email, item, or status"><datalist id="reminder-suggestions">{% for l in items %}<option value="{{ (l.users or {}).get('full_name') or 'Deleted User' }}"></option><option value="{{ l.item_name }}"></option>{% endfor %}</datalist></div>
+  <div class="field"><label for="reminder-sort">Sort by</label><select id="reminder-sort"><option value="due-asc">Due date: earliest first</option><option value="due-desc">Due date: latest first</option><option value="name-asc">Member name: A–Z</option><option value="name-desc">Member name: Z–A</option><option value="status-asc">Status</option><option value="item-asc">Item name: A–Z</option></select></div>
+</div>
+<div class="table-wrap"><table id="return-reminders-table"><thead><tr><th>Member</th><th>Email</th><th>Borrowed item</th><th>Due</th><th>Status</th><th>Action</th></tr></thead><tbody>
+{% for l in items %}<tr data-name="{{ ((l.users or {}).get('full_name') or 'Deleted User')|lower }}" data-email="{{ ((l.users or {}).get('email') or '')|lower }}" data-item="{{ l.item_name|lower }}" data-due="{{ l.due_date }}" data-status="{{ 'overdue' if l.is_overdue else ('due today' if l.days_left == 0 else 'due soon') }}">
+  <td>{{ (l.users or {}).get('full_name') or 'Deleted User' }}</td><td class="small">{{ (l.users or {}).get('email') or '—' }}</td>
+  <td>{{ l.item_name }} <span class="small muted">({{ 'Laptop/equipment' if l.reminder_kind == 'equipment' else 'Book' }})</span></td><td>{{ l.due_date }}</td>
+  <td>{% if l.is_overdue %}<span class="badge b-overdue">{{ l.late_days }} {{ 'day' if l.late_days == 1 else 'days' }} late</span>{% elif l.days_left == 0 %}<span class="badge b-approved">Due today</span>{% else %}<span class="badge b-approved">Due in {{ l.days_left }} {{ 'day' if l.days_left == 1 else 'days' }}</span>{% endif %}</td>
+  <td class="actions">{% if l.reminder_kind == 'equipment' %}{{ post_button(url_for('remind_equipment', loan_id=l.id), 'Send reminder') }}{% else %}{{ post_button(url_for('send_reminder', loan_id=l.id), 'Send reminder') }}{% endif %}</td>
+</tr>{% endfor %}
+</tbody></table></div>
+<button class="btn ghost sm" id="reminder-show-more" type="button" style="margin-top:12px">Show more</button><p class="small muted" id="reminder-count" aria-live="polite"></p>
+<p class="empty" id="reminder-empty" hidden>No reminders match your search.</p>
+<script>
+(() => {const input=document.getElementById('reminder-search'),sort=document.getElementById('reminder-sort'),body=document.querySelector('#return-reminders-table tbody'),more=document.getElementById('reminder-show-more'),count=document.getElementById('reminder-count'),empty=document.getElementById('reminder-empty');if(!input||!sort||!body)return;const all=Array.from(body.querySelectorAll('tr'));let expanded=false;
+function render(){const q=input.value.trim().toLowerCase();let rows=all.filter(r=>['name','email','item','due','status'].some(k=>(r.dataset[k]||'').includes(q)));const [key,dir]=sort.value.split('-');rows.sort((a,b)=>{let k=key==='due'?'due':key==='name'?'name':key==='status'?'status':'item';return (a.dataset[k]||'').localeCompare(b.dataset[k]||'',undefined,{numeric:true})*(dir==='desc'?-1:1)});all.forEach(r=>r.hidden=true);rows.forEach((r,i)=>{r.hidden=!expanded&&i>=5;body.appendChild(r)});more.hidden=rows.length<=5||expanded;count.textContent=`Showing ${Math.min(expanded?rows.length:5,rows.length)} of ${rows.length} matching reminders.`;empty.hidden=rows.length>0;}
+input.addEventListener('input',()=>{expanded=false;render()});sort.addEventListener('change',render);more.addEventListener('click',()=>{expanded=true;render()});render();})();
+</script>
 {% else %}<div class="empty">Nothing is due soon or overdue.</div>{% endif %}
 {% endblock %}

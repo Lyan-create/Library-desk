@@ -101,3 +101,16 @@ AUDIT FIX UPDATE
 
 IMPORTANT LIMITATIONS
 This ZIP has not been connected to or tested against your live Supabase project. Back up the database before applying SQL. Multi-table inventory actions still need PostgreSQL RPC transactions/unique constraints to be fully safe under simultaneous staff actions. Login/Help rate limiting, approved-reservation expiry, stored/paid fines, and some lower-priority accessibility/polish findings still require further work. Test every workflow locally before pushing or deploying.
+
+NOTIFICATION RETENTION
+Set NOTIFICATION_RETENTION_DAYS in the environment to change how long notifications are kept. Default: 90 days. Old entries are purged during the scheduled-reminders job and when the Notifications page is opened.
+
+
+CURRENT UI UPDATE (DECEMBER 2026)
+- The current interface uses Admin/Library Personnel and Student/Faculty dashboard categories.
+- Help Center navigation and Support account creation are removed from the current interface. Existing support-related database records are retained and are not deleted by this source update.
+- The organized user manual is available at docs/USER_MANUAL.md.
+- Member registration uses separate first, middle, and surname fields; School ID accepts up to 7 digits only; Department, Course, and Year Level are optional.
+- Book and equipment catalogues initially show five records with search and Show more controls.
+- Return Reminders and User Accounts provide search and sorting controls.
+- Notification retention defaults to 90 days; configure NOTIFICATION_RETENTION_DAYS to change it.

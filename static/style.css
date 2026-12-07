@@ -850,3 +850,6 @@ html[data-theme="dark"] .theme-toggle { background: #183c32; color: #f0d69f; }
 @media print { .theme-toggle { display: none !important; } }
 
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* Respect native hidden state for client-side catalogue and table limits. */
+[hidden]{display:none!important}

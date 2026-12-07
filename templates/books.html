@@ -11,9 +11,9 @@
   {% if q or category %}<a class="btn ghost" href="{{ url_for('books') }}">Clear</a>{% endif %}
 </form>
 {% if books %}
-<div class="cards">
+<div class="cards" id="books-list" data-limit-list="5">
 {% for b in books %}
-  <article class="book">
+  <article class="book" data-list-item>
     {% if b.category %}<span class="cat">{{ b.category }}</span>{% endif %}
     <h3>{{ b.title }}</h3>
     <p class="muted small" style="margin:0">{{ b.author }}</p>
@@ -34,5 +34,6 @@
   </article>
 {% endfor %}
 </div>
+<button class="btn ghost sm" type="button" data-show-more="books-list" style="margin-top:12px">Show more books</button>
 {% else %}<div class="empty">No books match your search.</div>{% endif %}
 {% endblock %}
