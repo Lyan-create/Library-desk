@@ -863,6 +863,14 @@ html[data-theme="dark"] .theme-toggle { background: #183c32; color: #f0d69f; }
   ::view-transition-new(root) { animation: none; }
 }
 
+/* Keep the admin dashboard toolbar quiet: retain only the theme control. */
+.admin-dashboard-page .top { justify-content: flex-end; }
+.admin-dashboard-page .top .crumb { display: none; }
+@media (min-width: 1024px) {
+  .admin-dashboard-page .top .menu-btn { display: none; }
+  .admin-dashboard-page .main { padding-top: 1rem; }
+}
+
 /* Password recovery layout */
 .auth:has(.recovery-layout) .main {
   display: grid;
