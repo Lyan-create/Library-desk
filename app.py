@@ -149,7 +149,15 @@ def clean_text(value, maximum=120):
 
 
 def academic_choices():
-    choices = {"department": set(), "course": set(), "year_level": {"1st Year", "2nd Year", "3rd Year", "4th Year"}}
+    choices = {
+        "department": {
+            "College of Instruction", "Institute of Business Management", "Institute of Engineering",
+            "Institute of Entrepreneurship", "Institute of Technology",
+            "Institute of Technical Teacher Education", "Bachelor in Library and Information Science",
+        },
+        "course": set(),
+        "year_level": {"1st Year", "2nd Year", "3rd Year", "4th Year"},
+    }
     try:
         rows = db.table("academic_options").select("option_type,name").eq("is_active", True).order("name").execute().data or []
         for row in rows:
