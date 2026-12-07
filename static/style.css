@@ -73,6 +73,10 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 td .row,td form.row{flex-wrap:nowrap;align-items:center;gap:.4rem}
 td .row select,td .row input{width:auto;min-width:0;height:32px;font-size:.82rem;padding:0 .5rem}
 td .row input[name=return_notes]{width:150px}
+.stock-controls{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
+.stock-controls form{display:flex;align-items:center;gap:.35rem;margin:0}
+.stock-controls input{width:70px;height:32px;padding:0 .45rem;font-size:.82rem}
+.stock-controls .btn:disabled{opacity:.5;cursor:not-allowed}
 
 /* flashes, alerts */
 .flash,.alert{padding:.8rem 1rem;border-radius:11px;margin-bottom:.7rem;border:1px solid var(--line);background:var(--info-bg);color:var(--info)}

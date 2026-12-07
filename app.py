@@ -1220,20 +1220,28 @@ def notifications():
 def manage_books():
     if request.method == "POST":
         f = request.form
-        total = strict_int(f.get("total_copies"), 1, 10000)
+        total = strict_int(f.get("total_copies"), 1, 10)
         title = clean_text(f.get("title"), 200)
-        author = clean_text(f.get("author"), 150)
+        author = clean_text(f.get("author"), 120)
+        book_number = f.get("isbn", "").strip()
+        category = f.get("category", "").strip()
+        description = f.get("description", "").strip()
+        valid_title = bool(title and re.fullmatch(r"[\w][\w .,:;()!?&/'\-]{0,199}", title, flags=re.UNICODE))
+        valid_author = valid_person_name(author)
+        valid_book_number = not book_number or bool(re.fullmatch(r"[0-9-]{1,30}", book_number))
+        valid_category = not category or bool(re.fullmatch(r"[\w][\w &()/.'-]{0,99}", category, flags=re.UNICODE))
+        valid_description = len(description) <= 2000 and not any(ord(char) < 32 and char not in "\t\n\r" for char in description)
 
-        if total is None or not title or not author:
-            flash("Title, author, and at least 1 copy are required.", "danger")
+        if total is None or not valid_title or not valid_author or not valid_book_number or not valid_category or not valid_description:
+            flash("Check the book fields: use a valid title and author, digits/hyphens for the book number, and no more than 10 copies.", "danger")
         else:
             try:
                 db.table("books").insert({
-                    "isbn": f.get("isbn", "").strip() or None,
+                    "isbn": book_number or None,
                     "title": title,
                     "author": author,
-                    "category": (f.get("category", "").strip()[:100]),
-                    "description": (f.get("description", "").strip()[:2000]),
+                    "category": category or None,
+                    "description": description or None,
                     "total_copies": total,
                     "available_copies": total
                 }).execute()
@@ -1251,13 +1259,35 @@ def manage_books():
 @require_login
 @require_role(*STAFF)
 def add_copies(book_id):
-    b, n = get_one("books", book_id), strict_int(request.form.get("copies"), 1, 10000)
-    if not b or n is None or b.get("total_copies", 0) + n > 10000:
-        flash("Enter a whole number of copies greater than 0. Total copies cannot exceed 10,000.", "danger")
+    b, n = get_one("books", book_id), strict_int(request.form.get("copies"), 1, 10)
+    if not b or n is None or b.get("total_copies", 0) + n > 10:
+        flash("Enter a whole number of copies. A book can have at most 10 copies in inventory.", "danger")
     else:
         db.table("books").update({"total_copies": b["total_copies"] + n,
                                   "available_copies": b["available_copies"] + n}).eq("id", book_id).execute()
         flash(f"Added {n} copies to '{b['title']}'.", "success")
+    return redirect(url_for("manage_books"))
+
+@app.route("/staff/books/<int:book_id>/remove-copies", methods=["POST"])
+@require_login
+@require_role(*STAFF)
+def remove_copies(book_id):
+    book = get_one("books", book_id)
+    amount = strict_int(request.form.get("copies"), 1, 10)
+    if not book or amount is None:
+        flash("Choose a valid number of copies to remove.", "danger")
+        return redirect(url_for("manage_books"))
+    approved = db.table("reservations").select("quantity").eq("book_id", book_id).eq("status", "Approved").execute().data or []
+    held = sum(row.get("quantity") or 0 for row in approved)
+    removable = max(0, book.get("available_copies", 0) - held)
+    if amount > removable:
+        flash(f"Only {removable} unreserved available copies can be removed. Borrowed and approved copies are protected.", "warning")
+    else:
+        db.table("books").update({
+            "total_copies": book["total_copies"] - amount,
+            "available_copies": book["available_copies"] - amount,
+        }).eq("id", book_id).execute()
+        flash(f"Removed {amount} copies of '{book['title']}'.", "success")
     return redirect(url_for("manage_books"))
 
 @app.route("/staff/reservations")
@@ -1788,10 +1818,16 @@ def manage_equipment():
         asset = f.get("asset_tag", "").strip().upper()
         kind, brand, model = (f.get(k, "").strip() for k in ("equipment_type", "brand", "model"))
         condition = f.get("condition", "Good")
-        if (not all((asset, kind, brand, model)) or len(asset) > 50 or len(kind) > 80
-                or len(brand) > 100 or len(model) > 100
+        serial = f.get("serial_number", "").strip().upper()
+        specs = f.get("specifications", "").strip()
+        valid_asset = bool(re.fullmatch(r"[A-Z0-9][A-Z0-9_-]{0,49}", asset))
+        valid_text = lambda value, limit: bool(value and len(value) <= limit and re.fullmatch(r"[\w][\w .,&()/'+#-]*", value, flags=re.UNICODE))
+        valid_serial = not serial or bool(re.fullmatch(r"[A-Z0-9][A-Z0-9_-]{0,99}", serial))
+        if (not valid_asset or kind not in ("Laptop", "Tablet", "Projector", "Other")
+                or not valid_text(brand, 100) or not valid_text(model, 100)
+                or not valid_serial or len(specs) > 2000
                 or condition not in ("New", "Good", "Fair", "Needs Repair")):
-            flash("Enter valid equipment details and select an allowed condition.", "danger")
+            flash("Check the equipment fields: asset tags use letters, numbers, hyphens or underscores; brand/model allow ordinary text; serial numbers use letters/numbers/hyphens; notes are limited to 2,000 characters.", "danger")
         else:
 
             try:
@@ -1800,8 +1836,8 @@ def manage_equipment():
                     "equipment_type": kind,
                     "brand": brand,
                     "model": model,
-                    "serial_number": f.get("serial_number", "").strip() or None,
-                    "specifications": f.get("specifications", "").strip() or None,
+                    "serial_number": serial or None,
+                    "specifications": specs or None,
                     "condition": condition,
                     "status": "Available"
                 }).execute()
