@@ -622,27 +622,32 @@ def login():
             if len(_login_attempts[bucket]) >= LOGIN_ATTEMPT_LIMIT:
                 flash("Too many unsuccessful sign-in attempts. Please wait 15 minutes and try again.", "danger")
                 return render_template("login.html"), 429
-        found = db.table("users").select("*").eq("username", identity).limit(1).execute().data or []
-        if not found:
-            found = db.table("users").select("*").eq("email", identity.lower()).limit(1).execute().data or []
+        try:
+            found = db.table("users").select("*").eq("username", identity).limit(1).execute().data or []
+            if not found:
+                found = db.table("users").select("*").eq("email", identity.lower()).limit(1).execute().data or []
 
-        user = found[0] if found else None
-        if user and user.get("is_active", True) and check_password_hash(
-            user["password_hash"], submitted_password
-        ):
-            with _login_attempts_lock:
-                _login_attempts.pop(bucket, None)
-            session.clear()
-            session.permanent = bool(request.form.get("remember_me"))
-            session.update(
-                user_id=user["id"],
-                username=user["username"],
-                full_name=user.get("full_name") or user["username"],
-                role=user["role"],
-                department=user.get("department") or "",
-                course_year=user.get("course_year") or ""
-            )
-            return redirect(url_for("dashboard"))
+            user = found[0] if found else None
+            if user and user.get("is_active", True) and check_password_hash(
+                user["password_hash"], submitted_password
+            ):
+                with _login_attempts_lock:
+                    _login_attempts.pop(bucket, None)
+                session.clear()
+                session.permanent = bool(request.form.get("remember_me"))
+                session.update(
+                    user_id=user["id"],
+                    username=user["username"],
+                    full_name=user.get("full_name") or user["username"],
+                    role=user["role"],
+                    department=user.get("department") or "",
+                    course_year=user.get("course_year") or ""
+                )
+                return redirect(url_for("dashboard"))
+        except Exception:
+            app.logger.exception("Login could not verify credentials because the account service failed.")
+            flash("Sign-in is temporarily unavailable. Please try again shortly.", "danger")
+            return render_template("login.html"), 503
 
         with _login_attempts_lock:
             _login_attempts[bucket].append(now)
