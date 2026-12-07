@@ -2,8 +2,8 @@
 {% from "_macros.html" import post_button %}
 {% block title %}User Accounts{% endblock %}
 {% block content %}
-<div class="page-head"><div><p class="eyebrow">ADMINISTRATION</p><h1>User accounts</h1><p class="muted">Create Admin or Library Personnel accounts, create member accounts, and manage account access.</p></div><a class="btn" href="{{ url_for('register') }}">Create Student / Faculty account</a></div>
-<section class="card pad">
+<div class="page-head"><div><p class="eyebrow">ADMINISTRATION</p><h1>User accounts</h1><p class="muted">Create Admin or Library Personnel accounts, create member accounts, and manage account access.</p></div><div class="head-actions"><a class="btn" href="#create-staff">Create Staff Account</a><a class="btn" href="{{ url_for('register') }}">Create Student / Faculty Account</a></div></div>
+<section class="card pad" id="create-staff">
   <h2>Create a staff account</h2>
   <p class="small muted">Create accounts for Admin or Library Personnel. Admin accounts manage system access, while Librarians handle daily library operations.</p>
   <form method="post">

@@ -18,12 +18,4 @@
 {{ kpi('Pending equipment requests', stats.equipment_pending, 'inbox', 'amber', 'Awaiting review', url_for('manage_equipment_requests')) }}
 {{ kpi('Overdue equipment', stats.equipment_overdue, 'alert', 'red' if stats.equipment_overdue else 'green', 'Require return follow-up', url_for('staff_reminders')) }}
 </div>
-<section class="card pad" style="margin-top:1rem"><h2>Library operations</h2><p class="muted">Choose a task below to manage library records and transactions. Personal borrower details are available inside the relevant transaction pages.</p><div class="grid-2">
-<a class="btn" href="{{ url_for('manage_reservations') }}">Review book reservations and loans</a>
-<a class="btn" href="{{ url_for('manage_equipment_requests') }}">Review equipment requests</a>
-<a class="btn" href="{{ url_for('manage_books') }}">Manage book inventory</a>
-<a class="btn" href="{{ url_for('manage_equipment') }}">Manage equipment inventory</a>
-<a class="btn ghost" href="{{ url_for('staff_reminders') }}">Open return reminders</a>
-{% if session.role == 'Admin' %}<a class="btn ghost" href="{{ url_for('manage_users') }}">Manage user accounts</a>{% endif %}
-</div></section>
 {% endblock %}
