@@ -35,7 +35,7 @@
     <section class="admin-panel admin-checkouts">
       <div class="admin-panel-head"><div><h2>Recent checkouts</h2><p>Latest book loan activity</p></div><a href="{{ url_for('manage_reservations') }}">View all</a></div>
       {% if recent_checkouts %}<div class="admin-table-wrap"><table><thead><tr><th>Book</th><th>Member</th><th>Checked out</th><th>Due date</th><th>Status</th></tr></thead><tbody>
-      {% for loan in recent_checkouts %}<tr><td><strong>{{ (loan.books or {}).get('title') or 'Unknown title' }}</strong><small>{{ (loan.books or {}).get('isbn') or 'No ISBN' }}</small></td><td>{{ (loan.users or {}).get('full_name') or 'Unknown member' }}</td><td>{{ loan.borrowed_date }}</td><td>{{ loan.due_date }}</td><td><span class="admin-status {{ 'is-returned' if loan.status == 'Returned' else 'is-borrowed' }}">{{ loan.status }}</span></td></tr>{% endfor %}
+      {% for loan in recent_checkouts %}<tr><td><strong>{{ (loan.books or {}).get('title') or 'Unknown title' }}</strong><small>{{ (loan.books or {}).get('isbn') or 'No book number' }}</small></td><td>{{ (loan.users or {}).get('full_name') or 'Unknown member' }}</td><td>{{ loan.borrowed_date }}</td><td>{{ loan.due_date }}</td><td><span class="admin-status {{ 'is-returned' if loan.status == 'Returned' else 'is-borrowed' }}">{{ loan.status }}</span></td></tr>{% endfor %}
       </tbody></table></div>{% else %}<div class="admin-empty">No checkout activity yet.</div>{% endif %}
     </section>
     <section class="admin-panel admin-top-books">

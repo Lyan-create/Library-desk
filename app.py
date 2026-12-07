@@ -1232,7 +1232,7 @@ def manage_books():
                 flash("Book added.", "success")
             except Exception as e:
                 print("Error adding book:", e)
-                flash("Could not add the book. Check that the ISBN is not already in use.", "danger")
+                flash("Could not add the book. Check that the book number is not already in use.", "danger")
 
         return redirect(url_for("manage_books"))
 

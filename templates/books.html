@@ -3,7 +3,7 @@
 {% block content %}
 <div class="page-head"><h1>Books</h1></div>
 <form method="get" class="row panel" style="margin-bottom:1.25rem">
-  <div class="field" style="flex:2"><label for="q">Search title, author, or ISBN</label><input id="q" name="q" value="{{ q }}" placeholder="Clean Code"></div>
+  <div class="field" style="flex:2"><label for="q">Search title, author, or book number</label><input id="q" name="q" value="{{ q }}" placeholder="Clean Code"></div>
   <div class="field"><label for="category">Category</label>
     <select id="category" name="category"><option value="">All</option>
       {% for c in categories %}<option value="{{ c }}" {{ 'selected' if c == category }}>{{ c }}</option>{% endfor %}</select></div>

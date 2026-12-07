@@ -8,7 +8,7 @@
   <div class="grid-2">
     <div class="field"><label for="title">Title</label><input id="title" name="title" maxlength="200" required></div>
     <div class="field"><label for="author">Author</label><input id="author" name="author" maxlength="150" required></div>
-    <div class="field"><label for="isbn">ISBN (optional)</label><input id="isbn" name="isbn" maxlength="30"></div>
+    <div class="field"><label for="isbn">Book number (optional)</label><input id="isbn" name="isbn" maxlength="30"></div>
     <div class="field"><label for="category">Category</label><input id="category" name="category" maxlength="100" list="cats"></div>
     <div class="field"><label for="total_copies">Copies</label><input id="total_copies" name="total_copies" type="number" min="1" max="10000" step="1" value="1" required></div>
     <div class="field"><label for="description">Description</label><input id="description" name="description" maxlength="2000"></div>
@@ -19,7 +19,7 @@
 <h2>All books</h2>
 {% if books %}
 <div class="table-wrap"><table>
-  <thead><tr><th>Title</th><th>Category</th><th>ISBN</th><th>On shelf</th><th>Add copies</th></tr></thead>
+  <thead><tr><th>Title</th><th>Category</th><th>Book number</th><th>On shelf</th><th>Add copies</th></tr></thead>
   <tbody>{% for b in books %}
     <tr><td>{{ b.title }}<br><span class="small muted">{{ b.author }}</span></td><td>{{ b.category or '' }}</td><td class="small">{{ b.isbn or '' }}</td>
       <td>{{ b.available_copies }} of {{ b.total_copies }}</td>
