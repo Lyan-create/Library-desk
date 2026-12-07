@@ -609,7 +609,10 @@ def login():
     if request.method == "POST":
         identity = request.form.get("identity", "")
         submitted_password = request.form.get("password", "")
-        if (not identity or len(identity) > 254 or any(ch.isspace() for ch in identity)
+        identity_is_email = "@" in identity
+        valid_identity = (valid_email(identity.lower()) if identity_is_email else
+                          bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", identity)))
+        if (not identity or len(identity) > 254 or not valid_identity or any(ch.isspace() for ch in identity)
                 or not submitted_password or len(submitted_password) > 128
                 or any(ch.isspace() for ch in submitted_password)):
             flash("Enter a valid username/email and password.", "danger")

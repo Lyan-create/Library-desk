@@ -45,6 +45,7 @@
           placeholder="Enter your email or username"
           title="Spaces are not allowed."
         >
+        <small class="login-input-hint">Username: 3 to 30 characters. Email addresses are also accepted.</small>
       </div>
 
       <div class="field login-field">
@@ -70,6 +71,7 @@
           >Show</button>
         </div>
       </div>
+      <p class="login-input-hint login-password-hint">Password limit: 128 characters.</p>
 
       <div class="login-options">
         <label class="login-remember">
@@ -113,7 +115,17 @@
 <script>
 (() => {
   const form = document.getElementById('login-form');
+  const identity = document.getElementById('identity');
   const fields = document.querySelectorAll('#login-form [data-no-spaces]');
+
+  function validateIdentity() {
+    const value = identity.value;
+    const valid = value.includes('@')
+      ? value.length <= 254
+      : /^[A-Za-z0-9][A-Za-z0-9._-]{2,29}$/.test(value);
+    identity.setCustomValidity(valid ? '' : 'Username must be 3 to 30 characters, or enter a valid email address.');
+  }
+  identity.addEventListener('input', validateIdentity);
 
   fields.forEach((field) => {
     // Prevent spaces from being typed.
@@ -166,6 +178,8 @@
 
   // Final check before submitting.
   form.addEventListener('submit', (event) => {
+    validateIdentity();
+    if (!form.reportValidity()) event.preventDefault();
     const hasSpaces = Array.from(fields).some(
       field => /\s/.test(field.value)
     );
