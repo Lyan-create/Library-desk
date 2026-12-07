@@ -947,3 +947,4 @@ body.app .top .theme-toggle {
 
 /* Respect native hidden state for client-side catalogue and table limits. */
 [hidden]{display:none!important}
+#identity{ -webkit-text-security:none!important; }
