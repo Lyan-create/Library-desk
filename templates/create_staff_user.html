@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Create Staff Account{% endblock %}
+{% block content %}
+<div class="page-head"><div><p class="eyebrow">ADMINISTRATION</p><h1>Create a staff account</h1><p class="muted">Add an Admin or Librarian account for your library team.</p></div><a class="btn ghost" href="{{ url_for('manage_users') }}">Back to user accounts</a></div>
+<section class="card pad" style="max-width:900px;margin-inline:auto">
+  <p class="small muted">Admin accounts manage system access. Librarians handle daily library operations.</p>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="grid-2">
+      <div class="field"><label for="first_name">First name</label><input id="first_name" name="first_name" maxlength="60" required autocomplete="given-name"></div>
+      <div class="field"><label for="middle_name">Middle name (optional)</label><input id="middle_name" name="middle_name" maxlength="60" autocomplete="additional-name"></div>
+      <div class="field"><label for="surname">Surname</label><input id="surname" name="surname" maxlength="60" required autocomplete="family-name"></div>
+      <div class="field"><label for="username">Username</label><input id="username" name="username" data-no-spaces minlength="3" maxlength="30" pattern="[A-Za-z0-9][A-Za-z0-9._\-]{2,29}" required autocomplete="off"></div>
+      <div class="field"><label for="email">Email</label><input id="email" name="email" data-no-spaces type="email" maxlength="254" required autocomplete="email"></div>
+      <div class="field"><label for="role">Role</label><select id="role" name="role" required><option value="Librarian">Librarian</option><option value="Admin">Admin</option></select></div>
+      <div class="field"><label for="password">Temporary password</label><div class="password-wrap"><input id="password" name="password" data-no-spaces type="password" minlength="10" maxlength="128" pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s])\S{10,128}" required autocomplete="new-password"><button class="password-toggle" type="button" data-toggle-password="password" aria-label="Show password" aria-pressed="false">Show</button></div></div>
+    </div>
+    <p class="small muted">Use at least 10 characters with uppercase and lowercase letters, a number, and a special character. Spaces are not allowed.</p>
+    <button class="btn" type="submit">Create staff account</button>
+  </form>
+</section>
+{% endblock %}

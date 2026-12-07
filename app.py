@@ -1403,51 +1403,43 @@ def loan_qr(loan_id):
     token = f"LIBRARY-LOAN-{loan['id']}"
     return render_template("qr.html", loan=loan, qr=qr_image(token), token=token)
 
-@app.route("/staff/users", methods=["GET", "POST"])
+@app.route("/staff/users")
 @require_login
 @require_role("Admin")
 def manage_users():
+    return render_template("manage_users.html", users=get_many("users", "id,username,full_name,email,school_id,role,department,course_year,is_active,created_at"))
+
+@app.route("/staff/users/create", methods=["GET", "POST"])
+@require_login
+@require_role("Admin")
+def create_staff_user():
     if request.method == "POST":
         f = request.form
-        staff_first = f.get("first_name", "").strip()
-        staff_middle = f.get("middle_name", "").strip()
-        staff_surname = f.get("surname", "").strip()
-        staff_name = " ".join(part for part in (staff_first, staff_middle, staff_surname) if part)
-        raw_staff_username = f.get("username", "")
-        raw_staff_email = f.get("email", "")
-        staff_username = raw_staff_username
-        staff_email = raw_staff_email.lower()
-        staff_password = f.get("password", "")
-        strong_password = (10 <= len(staff_password) <= 128 and not any(ch.isspace() for ch in staff_password)
-            and re.search(r"[A-Z]", staff_password) and re.search(r"[a-z]", staff_password)
-            and re.search(r"[0-9]", staff_password) and re.search(r"[^A-Za-z0-9\s]", staff_password))
-        valid_staff_name = (valid_person_name(staff_first) and valid_person_name(staff_surname)
-                            and (not staff_middle or valid_person_name(staff_middle)))
-        if (not strong_password
-                or f.get("role") not in ("Admin", "Librarian")
-                or any(ch.isspace() for ch in raw_staff_username)
-                or any(ch.isspace() for ch in raw_staff_email)
-                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", staff_username)
-                or not valid_staff_name or not valid_email(staff_email)):
-            flash("Check the name, email, username, role, and password. Password needs 10+ characters with no spaces, uppercase, lowercase, a number, and a special character.", "danger")
+        first, middle, surname = (f.get(key, "").strip() for key in ("first_name", "middle_name", "surname"))
+        full_name = " ".join(part for part in (first, middle, surname) if part)
+        username, raw_email, password = f.get("username", ""), f.get("email", ""), f.get("password", "")
+        email = raw_email.lower()
+        strong_password = (10 <= len(password) <= 128 and not any(ch.isspace() for ch in password)
+            and re.search(r"[A-Z]", password) and re.search(r"[a-z]", password)
+            and re.search(r"[0-9]", password) and re.search(r"[^A-Za-z0-9\s]", password))
+        valid_name = valid_person_name(first) and valid_person_name(surname) and (not middle or valid_person_name(middle))
+        if (not strong_password or f.get("role") not in ("Admin", "Librarian")
+                or any(ch.isspace() for ch in username) or any(ch.isspace() for ch in raw_email)
+                or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{2,29}", username)
+                or not valid_name or not valid_email(email)):
+            flash("Check the name, email, username, role, and password. Use 10+ characters with uppercase, lowercase, a number, and a special character.", "danger")
         else:
             try:
-                # A distinct staff school_id avoids collisions with databases that
-                # still have a full UNIQUE constraint on school_id.
-                staff_school_id = "STAFF-" + staff_username
-                db.table("users").insert({
-                    "full_name": staff_name, "username": staff_username,
-                    "email": staff_email, "school_id": staff_school_id,
-                    "password_hash": generate_password_hash(staff_password),
-                    "role": f["role"], "is_active": True
-                }).execute()
-                app.logger.info("Admin created staff account with role %s and username %s.", f["role"], staff_username)
-                flash(f"{f['role']} account created successfully. It should now appear in Staff Accounts.", "success")
+                db.table("users").insert({"full_name": full_name, "username": username, "email": email,
+                    "school_id": "STAFF-" + username, "password_hash": generate_password_hash(password),
+                    "role": f["role"], "is_active": True}).execute()
+                app.logger.info("Admin created staff account with role %s and username %s.", f["role"], username)
+                flash(f"{f['role']} account created successfully.", "success")
+                return redirect(url_for("manage_users"))
             except Exception:
-                app.logger.exception("Admin could not create staff account (role=%s, username=%s).", f.get("role"), staff_username)
-                flash("Could not create the account. Check Render logs for the database error; the username or email may already exist, or the database role constraint may need updating.", "danger")
-        return redirect(url_for("manage_users"))
-    return render_template("manage_users.html", users=get_many("users", "id,username,full_name,email,school_id,role,department,course_year,is_active,created_at"))
+                app.logger.exception("Admin could not create staff account (role=%s, username=%s).", f.get("role"), username)
+                flash("Could not create the account. The username or email may already exist, or the database may be unavailable.", "danger")
+    return render_template("create_staff_user.html")
 
 @app.route("/staff/users/<int:uid>/edit", methods=["GET", "POST"])
 @require_login
