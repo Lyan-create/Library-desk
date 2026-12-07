@@ -947,5 +947,3 @@ body.app .top .theme-toggle {
 
 /* Respect native hidden state for client-side catalogue and table limits. */
 [hidden]{display:none!important}
-.login-input-hint{display:block;margin:.3rem 0 .6rem;color:var(--muted);font-size:.68rem;line-height:1.35}
-.login-password-hint{margin-top:-.4rem}
