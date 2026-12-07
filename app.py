@@ -1,4 +1,6 @@
 import os, io, base64, hmac, secrets, hashlib, re, json, urllib.request, urllib.error
+import threading
+from collections import defaultdict, deque
 from datetime import date, timedelta, datetime, timezone
 from zoneinfo import ZoneInfo
 from functools import wraps
@@ -23,6 +25,21 @@ URL, KEY = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_SERVICE_ROLE_KEY")
 if not URL or not KEY:
     raise RuntimeError("Add SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to .env")
 db = create_client(URL, KEY)
+
+# Per-worker login throttling; use shared storage for a cluster-wide limit.
+LOGIN_ATTEMPT_LIMIT = 10
+LOGIN_WINDOW_SECONDS = 15 * 60
+_login_attempts = defaultdict(deque)
+_login_attempts_lock = threading.Lock()
+
+def login_bucket(identity, remote_addr):
+    key = hashlib.sha256(f"{(identity or '').strip().lower()}|{remote_addr or ''}".encode()).hexdigest()
+    now = datetime.now(timezone.utc).timestamp()
+    with _login_attempts_lock:
+        attempts = _login_attempts[key]
+        while attempts and now - attempts[0] >= LOGIN_WINDOW_SECONDS:
+            attempts.popleft()
+    return key, now
 
 BORROW_DAYS = 7  # Standard borrowing period for both books and laptops/equipment
 FINE_PER_DAY = float(os.getenv("FINE_PER_DAY", "5"))        # per book, per late day
@@ -424,8 +441,7 @@ def validate_current_account():
     except Exception:
         app.logger.exception("Could not validate the current signed-in account.")
         session.clear()
-        flash("We could not verify your account. Please sign in again.", "warning")
-        return redirect(url_for("login"))
+        abort(503)
     return None
 
 
@@ -449,12 +465,14 @@ def inject_globals():
 @app.errorhandler(400)
 @app.errorhandler(403)
 @app.errorhandler(404)
+@app.errorhandler(503)
 @app.errorhandler(500)
 def http_error(e):
     msgs = {
         400: "That request could not be verified. Go back, refresh the page, and try again.",
         403: "You do not have access to this page.",
         404: "We could not find that page.",
+        503: "The account service is temporarily unavailable. Please try again shortly.",
         500: "Something went wrong on our side. Please go back and try again, or tell the library staff.",
     }
     code = getattr(e, "code", 500) or 500
@@ -544,6 +562,11 @@ def login():
                 or any(ch.isspace() for ch in submitted_password)):
             flash("Enter a valid username/email and password.", "danger")
             return render_template("login.html")
+        bucket, now = login_bucket(identity, request.remote_addr)
+        with _login_attempts_lock:
+            if len(_login_attempts[bucket]) >= LOGIN_ATTEMPT_LIMIT:
+                flash("Too many unsuccessful sign-in attempts. Please wait 15 minutes and try again.", "danger")
+                return render_template("login.html"), 429
         found = db.table("users").select("*").eq("username", identity).limit(1).execute().data or []
         if not found:
             found = db.table("users").select("*").eq("email", identity.lower()).limit(1).execute().data or []
@@ -552,6 +575,8 @@ def login():
         if user and user.get("is_active", True) and check_password_hash(
             user["password_hash"], submitted_password
         ):
+            with _login_attempts_lock:
+                _login_attempts.pop(bucket, None)
             session.clear()
             session.permanent = bool(request.form.get("remember_me"))
             session.update(
@@ -564,6 +589,8 @@ def login():
             )
             return redirect(url_for("dashboard"))
 
+        with _login_attempts_lock:
+            _login_attempts[bucket].append(now)
         flash("Incorrect username/email or password, or the account is inactive.", "danger")
 
     return render_template("login.html")
@@ -677,6 +704,7 @@ def help_center():
                 raw_token = secrets.token_urlsafe(36)
                 token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
                 ticket_number = make_ticket_number()
+                tracking_link = app_link("track_ticket", token=raw_token)
                 result = db.table("support_tickets").insert({
                     "ticket_number": ticket_number, "full_name": name, "email": email,
                     "category": category, "message": message, "status": "Waiting",
@@ -686,7 +714,6 @@ def help_center():
                 ticket = (result.data or [None])[0]
                 if not ticket:
                     raise RuntimeError("Ticket insert returned no record")
-                tracking_link = app_link("track_ticket", token=raw_token)
                 # Alert every active Support account so a new public request is not missed.
                 try:
                     support_users = db.table("users").select("email,full_name").eq("role", SUPPORT_ROLE).eq("is_active", True).execute().data or []
