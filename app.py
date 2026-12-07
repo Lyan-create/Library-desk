@@ -148,6 +148,46 @@ def clean_text(value, maximum=120):
     return value
 
 
+def academic_choices():
+    choices = {"department": set(), "course": set(), "year_level": {"1st Year", "2nd Year", "3rd Year", "4th Year"}}
+    try:
+        rows = db.table("academic_options").select("option_type,name").eq("is_active", True).order("name").execute().data or []
+        for row in rows:
+            kind, name = row.get("option_type"), (row.get("name") or "").strip()
+            if kind in choices and name:
+                choices[kind].add(name)
+    except Exception:
+        # Older databases may not have the optional academic_options table yet.
+        try:
+            rows = db.table("users").select("department,course_year").execute().data or []
+            for row in rows:
+                if row.get("department"):
+                    choices["department"].add(row["department"].strip())
+                if row.get("course_year"):
+                    course, separator, year = row["course_year"].partition(" - ")
+                    if course.strip():
+                        choices["course"].add(course.strip())
+                    if separator and year.strip():
+                        choices["year_level"].add(year.strip())
+        except Exception:
+            app.logger.exception("Could not load academic dropdown choices.")
+    if not choices["department"] or not choices["course"]:
+        try:
+            rows = db.table("users").select("department,course_year").execute().data or []
+            for row in rows:
+                if not choices["department"] and row.get("department"):
+                    choices["department"].add(row["department"].strip())
+                if not choices["course"] and row.get("course_year"):
+                    course, separator, year = row["course_year"].partition(" - ")
+                    if course.strip():
+                        choices["course"].add(course.strip())
+                    if separator and year.strip() and not any("Year" in entry for entry in choices["year_level"]):
+                        choices["year_level"].add(year.strip())
+        except Exception:
+            app.logger.exception("Could not load profile-based academic options.")
+    return {kind: sorted(values, key=str.casefold) for kind, values in choices.items()}
+
+
 
 def require_login(f):
     @wraps(f)
@@ -502,6 +542,7 @@ def home():
 @require_login
 @require_role("Admin")
 def register():
+    choices = academic_choices()
     if request.method == "POST":
         f = request.form
         first_name = f.get("first_name", "").strip()
@@ -536,8 +577,11 @@ def register():
                 year_level_pattern = r"[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9 .&()/,'-]{0,99}"
                 if ((department and not re.fullmatch(text_field_pattern, department))
                         or (course and not re.fullmatch(text_field_pattern, course))
-                        or (year_level and not re.fullmatch(year_level_pattern, year_level))):
-                    raise ValueError("Department and course must use letters and ordinary punctuation only. Year level may include numbers.")
+                        or (year_level and not re.fullmatch(year_level_pattern, year_level))
+                        or department not in choices["department"] and department
+                        or course not in choices["course"] and course
+                        or year_level not in choices["year_level"] and year_level):
+                    raise ValueError("Choose department, course, and year level from the available options.")
                 academic_parts = [part for part in (course, year_level) if part]
                 course_year = " - ".join(academic_parts) or None
                 db.table("users").insert({
@@ -550,7 +594,7 @@ def register():
                 return redirect(url_for("login"))
             except Exception:
                 flash("Registration failed. Your username, email, or school ID may already be registered.", "danger")
-    return render_template("register.html")
+    return render_template("register.html", academic_choices=choices)
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
