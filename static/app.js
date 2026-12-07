@@ -113,6 +113,25 @@
       }
     });
   }
+  var logoutDialog = d.getElementById('logout-dialog');
+  var logoutForm = d.getElementById('logout-form');
+  d.querySelectorAll('[data-open-logout]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      if (logoutDialog && typeof logoutDialog.showModal === 'function') logoutDialog.showModal();
+      else if (window.confirm('Log out of Library Desk?') && logoutForm) logoutForm.requestSubmit();
+    });
+  });
+  if (logoutDialog) {
+    var cancelLogout = logoutDialog.querySelector('[data-logout-cancel]');
+    var confirmLogout = logoutDialog.querySelector('[data-logout-confirm]');
+    if (cancelLogout) cancelLogout.addEventListener('click', function () { logoutDialog.close(); });
+    if (confirmLogout) confirmLogout.addEventListener('click', function () {
+      if (logoutForm) logoutForm.requestSubmit();
+    });
+    logoutDialog.addEventListener('click', function (event) {
+      if (event.target === logoutDialog) logoutDialog.close();
+    });
+  }
   d.addEventListener('keydown', function (event) {
     if (event.key === 'Escape' && d.body.classList.contains('nav-open')) nav(false);
   });

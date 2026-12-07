@@ -863,5 +863,50 @@ html[data-theme="dark"] .theme-toggle { background: #183c32; color: #f0d69f; }
   ::view-transition-new(root) { animation: none; }
 }
 
+/* Password recovery layout */
+.auth:has(.recovery-layout) .main {
+  display: grid;
+  place-items: center;
+  min-height: 100svh;
+  padding: 2rem;
+  background: radial-gradient(ellipse at 15% 15%, color-mix(in srgb, var(--accent) 10%, var(--bg)), var(--bg) 68%);
+}
+.recovery-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(320px, .92fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 5rem);
+  width: min(900px, calc(100% - 2rem));
+  margin: auto;
+  padding: clamp(2rem, 5vw, 4rem);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: 0 24px 70px rgba(20, 45, 35, .14);
+}
+.recovery-intro h1 { max-width: 9ch; margin: .35rem 0 .9rem; font-size: clamp(2.3rem, 5vw, 3.5rem); line-height: 1.02; letter-spacing: -.045em; }
+.recovery-intro>p { max-width: 38ch; color: var(--muted); line-height: 1.7; }
+.recovery-note { display: flex; align-items: flex-start; gap: .65rem; margin-top: 1.5rem; color: var(--muted); font-size: .85rem; }
+.recovery-note span { color: var(--accent); }
+.recovery-panel { width: 100%; max-width: none; padding: clamp(1.25rem, 3vw, 2rem); background: var(--surface-2); border: 1px solid var(--line); border-radius: 18px; box-shadow: none; }
+.recovery-panel-icon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 1rem; border-radius: 13px; background: var(--accent-soft); color: var(--accent); font-size: 1.25rem; }
+.recovery-panel h2 { margin: 0; font-size: 1.3rem; }
+.recovery-panel-hint { margin: .3rem 0 1.25rem; color: var(--muted); font-size: .88rem; }
+.recovery-panel .auth-switch { margin-bottom: 0; }
+.logout-dialog { width: min(440px, calc(100% - 2rem)); padding: 0; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 24px 80px rgba(0,0,0,.28); }
+.logout-dialog::backdrop { background: rgba(9, 24, 19, .55); backdrop-filter: blur(3px); }
+.logout-dialog-content { padding: 1.6rem; }
+.logout-dialog-icon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 1rem; border-radius: 14px; background: var(--accent-soft); color: var(--accent); font-size: 1.4rem; }
+.logout-dialog h2 { margin: 0 0 .45rem; font-size: 1.25rem; }
+.logout-dialog p { margin: 0; color: var(--muted); line-height: 1.55; }
+.logout-dialog-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.4rem; }
+@media(max-width:700px) {
+  .auth:has(.recovery-layout) .main { min-height: 100svh; padding: 1rem; }
+  .recovery-layout { grid-template-columns: 1fr; gap: 1.2rem; width: 100%; padding: 1.25rem; border-radius: 18px; }
+  .recovery-intro h1 { max-width: 12ch; font-size: 2rem; }
+  .recovery-note { margin-top: .8rem; }
+}
+
 /* Respect native hidden state for client-side catalogue and table limits. */
 [hidden]{display:none!important}

@@ -106,13 +106,27 @@
   <div class="me">
     <span class="avatar">{{ session.full_name[:1]|upper }}</span>
     <span class="who"><b>{{ session.full_name }}</b><small>{{ 'Library Personnel' if session.role in ['Librarian','Support'] else session.role }}</small></span>
-    <form class="inline" method="post" action="{{ url_for('logout') }}">
+    <form class="inline" id="logout-form" method="post" action="{{ url_for('logout') }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="btn icon sm" type="submit" aria-label="Log out" title="Log out">{{ icon('logout') }}</button>
+      <button class="btn icon sm" type="button" data-open-logout aria-label="Log out" title="Log out">{{ icon('logout') }}</button>
     </form>
   </div>
 </aside>
 <div class="scrim" id="scrim"></div>
+{% endif %}
+
+{% if session.user_id %}
+<dialog class="logout-dialog" id="logout-dialog" aria-labelledby="logout-dialog-title" aria-describedby="logout-dialog-description">
+  <div class="logout-dialog-content">
+    <span class="logout-dialog-icon" aria-hidden="true">↗</span>
+    <h2 id="logout-dialog-title">Log out of Library Desk?</h2>
+    <p id="logout-dialog-description">You can sign back in anytime to continue managing your library account.</p>
+    <div class="logout-dialog-actions">
+      <button class="btn ghost" type="button" data-logout-cancel>Stay signed in</button>
+      <button class="btn danger" type="button" data-logout-confirm>Log out</button>
+    </div>
+  </div>
+</dialog>
 {% endif %}
 
 <header class="top no-print">
