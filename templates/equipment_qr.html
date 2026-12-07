@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Equipment loan QR{% endblock %}
+{% block title %}Equipment borrowing QR{% endblock %}
 {% block content %}
-<div class="qr-box"><h1>Equipment loan QR</h1><p class="muted">{{ loan.equipment.brand }} {{ loan.equipment.model }} · {{ loan.equipment.asset_tag }}</p><img src="{{ qr }}" alt="Equipment loan QR code"><p><strong>{{ token }}</strong></p><p class="small muted">Borrower: {{ loan.users.full_name }} ({{ loan.users.school_id }})</p><p class="small muted">Due date: {{ loan.due_date }}</p><div class="no-print"><button class="btn" onclick="window.print()" type="button">Print QR</button> <a class="btn ghost" href="{{ url_for('equipment_history') }}">Back</a></div></div>
+<div class="qr-box"><h1>Equipment borrowing QR</h1><p class="muted">{{ loan.equipment.brand }} {{ loan.equipment.model }} · {{ loan.equipment.asset_tag }}</p><img src="{{ qr }}" alt="Equipment borrowing QR code"><p><strong>{{ token }}</strong></p><p class="small muted">Borrower: {{ loan.users.full_name }} ({{ loan.users.school_id }})</p><p class="small muted">Due date: {{ loan.due_date }}</p><div class="no-print"><button class="btn" onclick="window.print()" type="button">Print QR</button> <a class="btn ghost" href="{{ url_for('equipment_history') }}">Back</a></div></div>
 {% endblock %}

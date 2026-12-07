@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Loan QR code{% endblock %}
+{% block title %}Borrowing QR code{% endblock %}
 {% block content %}
 <div class="panel qr-box">
-  <h1>Loan code</h1>
+  <h1>Borrowing code</h1>
   <img src="{{ qr }}" alt="QR code for {{ token }}">
   <p><code>{{ token }}</code></p>
   <h3>{{ loan.books.title }}</h3>

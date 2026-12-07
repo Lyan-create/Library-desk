@@ -952,3 +952,30 @@ body.app .top .theme-toggle {
 /* Respect native hidden state for client-side catalogue and table limits. */
 [hidden]{display:none!important}
 #identity{ -webkit-text-security:none!important; }
+
+/* Full viewport library sign-in; keep the session notice and theme control on the same green canvas. */
+.auth { min-height: 100vh; min-height: 100dvh; margin: 0; overflow-x: hidden; background: #0b241c; color: #f2eee3; }
+.auth .top { position: absolute; inset: 1rem 1rem auto auto; z-index: 10; width: auto; height: auto; padding: 0; border: 0; background: transparent; backdrop-filter: none; }
+.auth .top .brand { display: none; }
+.auth .theme-toggle { background: #183c32; color: #f0d69f; }
+.auth .main { display: block; width: 100%; max-width: none; min-height: 100vh; min-height: 100dvh; margin: 0 !important; padding: 0 !important; overflow: visible; background: #0b241c; }
+.auth .main > .wrap { width: 100%; max-width: none; margin: 0; padding: 0; }
+.auth .flash { position: fixed; top: 1rem; left: 50%; z-index: 20; width: min(520px, calc(100% - 5rem)); margin: 0; transform: translateX(-50%); box-shadow: 0 10px 28px rgba(0,0,0,.25); }
+.login-scene { width: 100%; max-width: none; min-height: 100vh; min-height: 100dvh; margin: 0; }
+.login-card { color: #f2eee3; background: #183c32; border-color: #987b46; }
+.login-brand-name, .login-heading h1, .login-field label { color: #f5f0e5; }
+.login-tagline, .login-heading p, .login-account-note, .login-options, .login-remember { color: #c5d0c7 !important; }
+.login-tagline span, .login-divider:before, .login-divider:after { background: #496b5b; }
+.login-eyebrow { color: #d0ad68; }
+.login-field input { color: #f5f0e5; background: #102b23; border-color: #496b5b; }
+.login-field input::placeholder { color: #a9b9ae; }
+.login-field input:focus { border-color: #d0ad68; box-shadow: 0 0 0 3px rgba(208,173,104,.18); }
+.login-field .password-toggle { background: #51432b; color: #f0d69f; }
+.login-options a { color: #e0bd72; }
+.auth-submit { background: #c6a15b; color: #172f25; box-shadow: 0 8px 18px rgba(0,0,0,.16); }
+.auth-submit:hover { background: #dfbd78; }
+.login-divider { color: #d0c4a8; }
+@media (max-width: 700px) {
+  .auth .top { inset: .75rem .75rem auto auto; }
+  .auth .flash { top: .75rem; width: calc(100% - 5.5rem); margin: 0; }
+}

@@ -49,7 +49,7 @@
 </section>
 
 {% if notes %}<section class="member-section"><div class="member-section-heading"><div><span class="member-kicker">STAY UPDATED</span><h2>New notifications</h2></div><a href="{{ url_for('notifications') }}" class="member-text-link">View all →</a></div><div class="member-notes">{% for n in notes %}<article><span class="member-note-dot"></span><div><strong>{{ n.title }}</strong><p>{{ n.message }}</p></div><time>{{ n.created_at[:10] }}</time></article>{% endfor %}</div><p class="small muted">Opening all notifications marks them as read.</p></section>{% endif %}
-<p class="member-footnote">Loan period: {{ borrow_days }} days from the day you collect the book. Late fine: {{ currency }}{{ '%.2f'|format(fine_per_day) }} per book per day.</p>
+<p class="member-footnote">Borrowing period: {{ borrow_days }} days from the day you collect the book. Late fine: {{ currency }}{{ '%.2f'|format(fine_per_day) }} per book per day.</p>
 
 <section class="member-section" style="margin-top:24px">
   <div class="member-section-heading"><div><span class="member-kicker">ACCOUNT SETTINGS</span><h2>Delete your account</h2><p>You can request deletion of your own account. Your borrowing history, reservations, support tickets, and library records will be retained for library records, with your profile anonymized.</p></div></div>

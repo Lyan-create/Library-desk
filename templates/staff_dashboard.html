@@ -5,7 +5,7 @@
 <div class="admin-dash">
   <div class="admin-dash-head"><div><p class="eyebrow">LIBRARY OVERVIEW</p><h1>Dashboard</h1><p class="muted">A quick view of borrowing, inventory, and returns.</p></div><div class="head-actions"><a class="btn ghost" href="{{ url_for('dashboard') }}">{{ icon('refresh') }} Refresh</a><a class="btn" href="{{ url_for('verify') }}">{{ icon('qr') }} Verify return</a></div></div>
   <section class="admin-metric-grid" aria-label="Library summary">
-    <a class="admin-metric" href="{{ url_for('manage_reservations') }}"><span>Borrowed books</span><strong>{{ stats.borrowed }}</strong><small>Active loans</small></a>
+    <a class="admin-metric" href="{{ url_for('manage_reservations') }}"><span>Borrowed books</span><strong>{{ stats.borrowed }}</strong><small>Currently borrowed</small></a>
     <a class="admin-metric" href="{{ url_for('staff_reminders') }}"><span>Overdue books</span><strong>{{ stats.overdue }}</strong><small>Need return follow-up</small></a>
     <a class="admin-metric" href="{{ url_for('manage_reservations') }}"><span>Pending requests</span><strong>{{ stats.pending }}</strong><small>Book reservations</small></a>
     <a class="admin-metric" href="{{ url_for('manage_reservations') }}"><span>Ready for pickup</span><strong>{{ stats.ready }}</strong><small>Approved reservations</small></a>
@@ -26,20 +26,20 @@
       </svg></div>
     </section>
     <section class="admin-panel">
-      <div class="admin-panel-head"><div><h2>Overdue history</h2><p>Loans past their return date</p></div><a href="{{ url_for('staff_reminders') }}">View all</a></div>
+      <div class="admin-panel-head"><div><h2>Overdue books</h2><p>Books past their return date</p></div><a href="{{ url_for('staff_reminders') }}">View all</a></div>
       {% if overdue_loans %}<div class="admin-overdue-list">{% for loan in overdue_loans %}<div class="admin-overdue-row"><span class="overdue-mark" aria-hidden="true">!</span><div><strong>{{ (loan.books or {}).get('title') or 'Unknown title' }}</strong><small>{{ (loan.users or {}).get('full_name') or 'Unknown member' }} · ID {{ (loan.users or {}).get('school_id') or '—' }}</small></div><span class="overdue-date">Due {{ loan.due_date }}</span></div>{% endfor %}</div>{% else %}<div class="admin-empty">No overdue books. You’re all caught up.</div>{% endif %}
     </section>
   </div>
 
   <div class="admin-dash-columns admin-bottom-columns">
     <section class="admin-panel admin-checkouts">
-      <div class="admin-panel-head"><div><h2>Recent checkouts</h2><p>Latest book loan activity</p></div><a href="{{ url_for('manage_reservations') }}">View all</a></div>
+      <div class="admin-panel-head"><div><h2>Recent checkouts</h2><p>Latest borrowing activity</p></div><a href="{{ url_for('manage_reservations') }}">View all</a></div>
       {% if recent_checkouts %}<div class="admin-table-wrap"><table><thead><tr><th>Book</th><th>Member</th><th>Checked out</th><th>Due date</th><th>Status</th></tr></thead><tbody>
       {% for loan in recent_checkouts %}<tr><td><strong>{{ (loan.books or {}).get('title') or 'Unknown title' }}</strong><small>{{ (loan.books or {}).get('isbn') or 'No book number' }}</small></td><td>{{ (loan.users or {}).get('full_name') or 'Unknown member' }}</td><td>{{ loan.borrowed_date }}</td><td>{{ loan.due_date }}</td><td><span class="admin-status {{ 'is-returned' if loan.status == 'Returned' else 'is-borrowed' }}">{{ loan.status }}</span></td></tr>{% endfor %}
       </tbody></table></div>{% else %}<div class="admin-empty">No checkout activity yet.</div>{% endif %}
     </section>
     <section class="admin-panel admin-top-books">
-      <div class="admin-panel-head"><div><h2>Popular books</h2><p>Most borrowed across recorded loans</p></div><a href="{{ url_for('manage_books') }}">Inventory</a></div>
+      <div class="admin-panel-head"><div><h2>Popular books</h2><p>Most checked out by library members</p></div><a href="{{ url_for('manage_books') }}">Inventory</a></div>
       {% if top_books %}<ol>{% for title, count in top_books %}<li><span class="book-rank">{{ loop.index }}</span><span class="top-book-name">{{ title }}<small>{{ count }} {{ 'checkout' if count == 1 else 'checkouts' }}</small></span><span class="top-book-bar" style="--book-rank:{{ count }}"></span></li>{% endfor %}</ol>{% else %}<div class="admin-empty">Popular titles will appear after books are checked out.</div>{% endif %}
     </section>
   </div>

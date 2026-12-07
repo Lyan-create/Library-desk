@@ -1363,7 +1363,7 @@ def issue_book(rid):
 def return_book(loan_id):
     loan = get_one("loans", loan_id)
     if not loan or loan["status"] != "Borrowed":
-        flash("Loan is not active.", "warning")
+        flash("This borrowing record is no longer active.", "warning")
     else:
         book = get_one("books", loan["book_id"])
         db.table("loans").update({"status": "Returned", "returned_date": local_now().date().isoformat()}).eq("id", loan_id).execute()
@@ -1380,7 +1380,7 @@ def return_book(loan_id):
 def send_reminder(loan_id):
     rows = db.table("loans").select("*, books(title)").eq("id", loan_id).limit(1).execute().data or []
     if not rows or rows[0]["status"] != "Borrowed":
-        flash("Loan is not active.", "warning")
+        flash("This borrowing record is no longer active.", "warning")
     else:
         loan = enrich(rows[0])
         late = (
@@ -1947,7 +1947,7 @@ def return_equipment(loan_id):
         flash("Select a valid equipment condition.", "danger")
         return redirect(url_for("manage_equipment_requests"))
     if not loan or loan.get("status") != "Borrowed":
-        flash("Equipment loan is not active.", "warning")
+        flash("This equipment borrowing record is no longer active.", "warning")
     else:
         item = get_one("equipment", loan["equipment_id"])
         notes = request.form.get("return_notes", "").strip()

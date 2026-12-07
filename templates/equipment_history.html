@@ -2,14 +2,14 @@
 {% from "_macros.html" import badge %}
 {% block title %}Equipment history{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>My equipment activity</h1><p class="muted">Track your laptop and equipment requests, loans, and returns.</p></div><a class="btn" href="{{ url_for('equipment_catalog') }}">Browse equipment</a></div>
+<div class="page-head"><div><h1>My equipment activity</h1><p class="muted">Track your laptop and equipment requests, borrowed items, and returns.</p></div><a class="btn" href="{{ url_for('equipment_catalog') }}">Browse equipment</a></div>
 {% if equipment_care_reminders %}<section class="card pad" style="margin:.75rem 0 1rem"><h3>💻 Laptop & equipment care reminders</h3><p class="small muted">Please follow these instructions while using borrowed equipment.</p>{% for reminder in equipment_care_reminders %}<p><strong>{{ reminder.title }}</strong><br>{{ reminder.message }}</p>{% endfor %}</section>{% endif %}
 <h2>Requests</h2>
 {% if reservations %}<div class="table-wrap"><table><thead><tr><th>Equipment</th><th>Pickup</th><th>Requested return</th><th>Status</th></tr></thead><tbody>
 {% for r in reservations %}<tr><td><strong>{{ r.equipment.brand }} {{ r.equipment.model }}</strong><br><span class="muted small">{{ r.equipment.asset_tag }}</span></td><td>{{ r.pickup_date }}</td><td>{{ r.requested_return_date }}</td><td>{{ badge(r.status) }}</td></tr>{% endfor %}
 </tbody></table></div>{% else %}<div class="empty">You have no equipment requests.</div>{% endif %}
-<h2>Loan history</h2>
+<h2>Borrowing history</h2>
 {% if loans %}<div class="table-wrap"><table><thead><tr><th>Equipment</th><th>Borrowed</th><th>Due date</th><th>Returned</th><th>Status</th><th>QR</th></tr></thead><tbody>
 {% for l in loans %}<tr><td>{{ l.equipment.brand }} {{ l.equipment.model }}<br><span class="muted small">{{ l.equipment.asset_tag }}</span></td><td>{{ l.borrowed_date }}</td><td>{{ l.due_date }}</td><td>{{ l.returned_date or '—' }}</td><td>{{ badge(l.status) }}</td><td><a href="{{ url_for('equipment_loan_qr', loan_id=l.id) }}">View QR</a></td></tr>{% endfor %}
-</tbody></table></div>{% else %}<div class="empty">No equipment loans recorded.</div>{% endif %}
+</tbody></table></div>{% else %}<div class="empty">No equipment borrowing records yet.</div>{% endif %}
 {% endblock %}
