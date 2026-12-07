@@ -1024,10 +1024,10 @@ def logout():
 @require_login
 def dashboard():
     if session["role"] in STAFF:
-        # The overview uses aggregate counts only; borrower identity details are loaded
-        # inside the relevant reservation and transaction pages, not on the dashboard.
+        # Load a bounded activity window for dashboard history and charts.
         books = get_many("books", order="title")
-        loans = db.table("loans").select("status,due_date").execute().data or []
+        loans = db.table("loans").select("status,due_date,quantity").execute().data or []
+        activity_loans = db.table("loans").select("id,book_id,user_id,borrowed_date,due_date,returned_date,status,quantity,books(title,isbn),users(full_name,school_id)").order("created_at", desc=True).limit(1000).execute().data or []
         today = local_now().date().isoformat()
         pending_rows = db.table("reservations").select("id").eq("status", "Pending").execute().data or []
         approved = db.table("reservations").select("id").eq("status", "Approved").execute().data or []
@@ -1037,7 +1037,7 @@ def dashboard():
         stats = {
             "titles": len(books),
             "available": sum(b["available_copies"] for b in books),
-            "borrowed": sum(x["status"] == "Borrowed" for x in loans),
+            "borrowed": sum((x.get("quantity") or 1) for x in loans if x["status"] == "Borrowed"),
             "pending": len(pending_rows),
             "ready": len(approved),
             "overdue": sum(x["status"] == "Borrowed" and x["due_date"] < today for x in loans),
@@ -1049,7 +1049,29 @@ def dashboard():
             "equipment_reserved": sum(x["status"] == "Reserved" for x in equipment_items),
             "copies_total": sum(b["total_copies"] for b in books),
         }
-        return render_template("staff_dashboard.html", stats=stats)
+        overdue_loans = [loan for loan in activity_loans if loan.get("status") == "Borrowed" and loan.get("due_date", "") < today]
+        overdue_loans.sort(key=lambda loan: loan.get("due_date") or "")
+        recent_checkouts = activity_loans[:8]
+        top_counts = {}
+        today_date = local_now().date()
+        chart_days = [today_date - timedelta(days=offset) for offset in range(6, -1, -1)]
+        borrowed_by_day = {day.isoformat(): 0 for day in chart_days}
+        returned_by_day = {day.isoformat(): 0 for day in chart_days}
+        for loan in activity_loans:
+            title = (loan.get("books") or {}).get("title") or "Unknown title"
+            top_counts[title] = top_counts.get(title, 0) + (loan.get("quantity") or 1)
+            if loan.get("borrowed_date") in borrowed_by_day:
+                borrowed_by_day[loan["borrowed_date"]] += loan.get("quantity") or 1
+            if loan.get("returned_date") in returned_by_day:
+                returned_by_day[loan["returned_date"]] += loan.get("quantity") or 1
+        chart_max = max([1, *borrowed_by_day.values(), *returned_by_day.values()])
+        def chart_points(values):
+            return " ".join(f"{20 + index * 80},{145 - round(value / chart_max * 115)}" for index, value in enumerate(values.values()))
+        chart_labels = [day.strftime("%a") for day in chart_days]
+        return render_template("staff_dashboard.html", stats=stats, overdue_loans=overdue_loans[:8],
+            recent_checkouts=recent_checkouts, top_books=sorted(top_counts.items(), key=lambda row: row[1], reverse=True)[:5],
+            chart_labels=chart_labels, borrowed_points=chart_points(borrowed_by_day),
+            returned_points=chart_points(returned_by_day))
 
     uid = session["user_id"]
     loans = [enrich(x) for x in db.table("loans").select("*, books(title,author)").eq("user_id", uid).order("created_at", desc=True).execute().data or []]
