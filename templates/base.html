@@ -27,6 +27,14 @@
   <meta name="twitter:description" content="Campus library borrowing and account services.">
   <meta name="twitter:image" content="https://library-desk-szfs.onrender.com/static/images/mpc-logo.png">
 
+  <script>
+    try {
+      var savedTheme = localStorage.getItem('librarydesk-theme');
+      document.documentElement.setAttribute('data-theme', savedTheme === 'dark' ? 'dark' : 'light');
+    } catch (_) {
+      document.documentElement.setAttribute('data-theme', 'light');
+    }
+  </script>
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/mpc-logo.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>

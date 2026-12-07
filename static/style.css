@@ -851,5 +851,17 @@ html[data-theme="dark"] .theme-toggle { background: #183c32; color: #f0d69f; }
 
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
+/* Smooth same-origin page changes without flashing the whole viewport. */
+@view-transition { navigation: auto; }
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none; }
+}
+
 /* Respect native hidden state for client-side catalogue and table limits. */
 [hidden]{display:none!important}
