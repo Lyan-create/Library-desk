@@ -863,33 +863,40 @@ html[data-theme="dark"] .theme-toggle { background: #183c32; color: #f0d69f; }
   ::view-transition-new(root) { animation: none; }
 }
 
-/* Keep the admin dashboard toolbar quiet: retain only the theme control. */
-.admin-dashboard-page .top { justify-content: flex-end; }
-.admin-dashboard-page .top .crumb { display: none; }
+/* Shared authenticated-page chrome: no top strip, floating theme and mobile menu controls. */
+body.app .top {
+  position: fixed;
+  inset: 0 0 auto 0;
+  width: 100%;
+  height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  z-index: 100;
+}
+body.app .top .crumb { display: none; }
+body.app .main { padding-top: 4rem; }
+body.app .top .theme-toggle {
+  position: fixed;
+  top: 14px;
+  right: 24px;
+  z-index: 101;
+}
 @media (min-width: 1024px) {
-  .admin-dashboard-page .top {
+  body.app .top .menu-btn { display: none; }
+}
+@media (max-width: 1023px) {
+  body.app .top .menu-btn {
     position: fixed;
-    inset: 0 0 auto auto;
-    width: 0;
-    height: 0;
-    margin: 0;
-    padding: 0;
-    overflow: visible;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    backdrop-filter: none;
-    z-index: 100;
-  }
-  .admin-dashboard-page .top .menu-btn,
-  .admin-dashboard-page .top .crumb { display: none; }
-  .admin-dashboard-page .top .theme-toggle {
-    position: fixed;
-    top: 14px;
-    right: 24px;
+    top: 12px;
+    left: 14px;
     z-index: 101;
   }
-  .admin-dashboard-page .main { padding-top: 1rem; }
+  body.app .top .theme-toggle { top: 12px; right: 14px; }
 }
 
 /* Password recovery layout */

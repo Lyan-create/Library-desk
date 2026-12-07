@@ -39,7 +39,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 
-<body class="{{ 'app' if session.user_id else 'auth' }}{% if request.endpoint == 'dashboard' and session.role in staff_roles %} admin-dashboard-page{% endif %}">
+<body class="{{ 'app' if session.user_id else 'auth' }}">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <defs>
