@@ -1339,19 +1339,8 @@ def care_reminders():
             db.table("item_care_reminders").insert({"item_type": item_type, "title": title, "message": message, "is_active": True}).execute()
             flash("Care reminder saved. Members will see it when requesting an item.", "success")
         return redirect(url_for("care_reminders"))
-    reminders = db.table("item_care_reminders").select("*").order("created_at", desc=True).execute().data or []
+    reminders = db.table("item_care_reminders").select("*").eq("is_active", True).order("created_at", desc=True).execute().data or []
     return render_template("care_reminders.html", reminders=reminders)
-
-@app.route("/staff/care-reminders/<int:reminder_id>/toggle", methods=["POST"])
-@require_login
-@require_role(*STAFF)
-def toggle_care_reminder(reminder_id):
-    reminder = get_one("item_care_reminders", reminder_id)
-    if not reminder:
-        abort(404)
-    db.table("item_care_reminders").update({"is_active": not reminder.get("is_active", True)}).eq("id", reminder_id).execute()
-    flash("Care reminder visibility updated.", "success")
-    return redirect(url_for("care_reminders"))
 
 @app.route("/staff/verify")
 @require_login
@@ -1547,6 +1536,34 @@ def toggle_user(uid):
     else:
         db.table("users").update({"is_active": not u.get("is_active", True)}).eq("id", uid).execute()
         flash("Account updated.", "success")
+    return redirect(url_for("manage_users"))
+
+
+@app.route("/staff/users/bulk-deactivate", methods=["POST"])
+@require_login
+@require_role("Admin")
+def bulk_toggle_users():
+    raw_ids = request.form.getlist("user_ids")
+    user_ids = list(dict.fromkeys(int(value) for value in raw_ids if value.isdigit()))
+    user_ids = [uid for uid in user_ids if uid != session.get("user_id")]
+    if not user_ids:
+        flash("Select at least one account to deactivate.", "warning")
+        return redirect(url_for("manage_users"))
+
+    selected = db.table("users").select("id,role,is_active").in_("id", user_ids).execute().data or []
+    active_selected = [user for user in selected if user.get("is_active", True)]
+    selected_admins = sum(user.get("role") == "Admin" for user in active_selected)
+    if selected_admins:
+        active_admins = db.table("users").select("id").eq("role", "Admin").eq("is_active", True).execute().data or []
+        if len(active_admins) - selected_admins < 2:
+            flash("At least two active administrator accounts must remain. Select fewer admins or create another administrator first.", "danger")
+            return redirect(url_for("manage_users"))
+
+    deactivated = 0
+    for user in active_selected:
+        db.table("users").update({"is_active": False}).eq("id", user["id"]).execute()
+        deactivated += 1
+    flash(f"{deactivated} account(s) deactivated.", "success")
     return redirect(url_for("manage_users"))
 
 

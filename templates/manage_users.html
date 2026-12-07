@@ -22,27 +22,45 @@
   </form>
 </section>
 <section class="member-section">
-  <h2>All user accounts</h2><p class="small muted">All account details are displayed below. Search suggestions are available as you type; use the sorting control to organize the list.</p>
+  <h2>All user accounts</h2><p class="small muted">Select an account name to view its details. Use the checkboxes to deactivate several accounts at once.</p>
   <div class="row panel" style="align-items:end;margin-bottom:1rem">
-    <div class="field" style="flex:2;min-width:220px"><label for="user-search">Search accounts</label><input id="user-search" type="search" list="user-suggestions" placeholder="Name, username, school ID, email, or role"><datalist id="user-suggestions">{% for u in users %}<option value="{{ u.full_name or u.username }}">{% if u.email %}{{ u.email }}{% endif %}</option><option value="{{ u.username }}"></option>{% if u.email %}<option value="{{ u.email }}"></option>{% endif %}{% if u.school_id %}<option value="{{ u.school_id }}"></option>{% endif %}{% endfor %}</datalist></div>
-    <div class="field"><label for="user-sort">Sort accounts</label><select id="user-sort"><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="role-asc">Role A–Z</option><option value="created-desc">Newest first</option><option value="created-asc">Oldest first</option><option value="status-asc">Status</option></select></div>
+    <div class="field" style="flex:2;min-width:220px"><label for="user-search">Search accounts</label><input id="user-search" type="search" list="user-suggestions" placeholder="Name, username, school ID, email, or role"><datalist id="user-suggestions">{% for u in users %}<option value="{{ u.full_name or u.username }}"></option><option value="{{ u.username }}"></option>{% if u.email %}<option value="{{ u.email }}"></option>{% endif %}{% if u.school_id %}<option value="{{ u.school_id }}"></option>{% endif %}{% endfor %}</datalist></div>
+    <div class="field"><label for="user-sort">Sort accounts</label><select id="user-sort"><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="role-asc">Role: Admin first</option><option value="role-desc">Role: Library Personnel first</option><option value="created-desc">Newest first</option><option value="created-asc">Oldest first</option><option value="status-asc">Active first</option><option value="status-desc">Inactive first</option></select></div>
   </div>
-  <div class="table-wrap"><table id="user-accounts-table"><thead><tr><th>Name</th><th>Username</th><th>School ID</th><th>Email</th><th>Role</th><th>Department</th><th>Course &amp; Year</th><th>Created</th><th>Status</th><th>Actions</th></tr></thead>
-  <tbody>{% for u in users %}<tr data-name="{{ (u.full_name or '')|lower }}" data-username="{{ u.username|lower }}" data-school="{{ (u.school_id or '')|lower }}" data-email="{{ (u.email or '')|lower }}" data-role="{{ u.role|lower }}" data-status="{{ 'active' if u.is_active else 'inactive' }}" data-created="{{ u.created_at or '' }}">
-    <td>{{ u.full_name or '—' }}</td><td>{{ u.username }}</td><td>{{ u.school_id or '—' }}</td><td>{{ u.email or '—' }}</td><td>{{ 'Library Personnel' if u.role in ['Librarian','Support'] else u.role }}</td><td>{{ u.department or '—' }}</td><td>{{ u.course_year or '—' }}</td><td class="small">{{ (u.created_at or '—')[:10] }}</td>
-    <td>{% if u.is_active %}<span class="badge b-available">Active</span>{% else %}<span class="badge b-rejected">Inactive</span>{% endif %}</td>
-    <td class="actions"><a class="btn ghost sm" href="{{ url_for('edit_user', uid=u.id) }}">Edit details</a>{% if u.id != session.user_id %}{{ post_button(url_for('toggle_user', uid=u.id), 'Deactivate' if u.is_active else 'Reactivate', 'btn ghost sm') }}{% else %}<span class="small muted">Current account</span>{% endif %}</td>
-  </tr>{% else %}<tr><td colspan="10" class="muted">No accounts found.</td></tr>{% endfor %}</tbody></table></div>
+  <form method="post" action="{{ url_for('bulk_toggle_users') }}" id="bulk-user-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row" style="align-items:center;justify-content:space-between;margin-bottom:.6rem"><label class="small"><input id="select-visible-users" type="checkbox" style="width:auto;height:auto;margin-right:.4rem"> Select all visible active accounts</label><button class="btn danger sm" type="submit" id="bulk-deactivate" disabled>Deactivate selected</button></div>
+  </form>
+  <div class="table-wrap"><table id="user-accounts-table"><thead><tr><th>Select</th><th>Name</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>{% for u in users %}<tr data-name="{{ (u.full_name or '')|lower }}" data-username="{{ (u.username or '')|lower }}" data-school="{{ (u.school_id or '')|lower }}" data-email="{{ (u.email or '')|lower }}" data-role="{{ u.role|lower }}" data-status="{{ 'active' if u.is_active else 'inactive' }}" data-created="{{ u.created_at or '' }}">
+      <td data-label="Select">{% if u.is_active and u.id != session.user_id %}<input type="checkbox" form="bulk-user-form" name="user_ids" value="{{ u.id }}" class="user-select" aria-label="Select {{ u.full_name or u.username }}" style="width:auto;height:auto">{% else %}<span class="small muted">—</span>{% endif %}</td>
+      <td data-label="Name"><button class="account-details-toggle" type="button" aria-expanded="false">{{ u.full_name or '—' }}</button><div class="account-extra" hidden><dl><dt>Username</dt><dd>{{ u.username }}</dd><dt>School ID</dt><dd>{{ u.school_id or '—' }}</dd><dt>Email</dt><dd>{{ u.email or '—' }}</dd><dt>Department</dt><dd>{{ u.department or '—' }}</dd><dt>Course &amp; Year</dt><dd>{{ u.course_year or '—' }}</dd><dt>Created</dt><dd>{{ (u.created_at or '—')[:10] }}</dd></dl></div></td>
+      <td data-label="Role">{{ 'Library Personnel' if u.role in ['Librarian','Support'] else u.role }}</td>
+      <td data-label="Status">{% if u.is_active %}<span class="badge b-available">Active</span>{% else %}<span class="badge b-rejected">Inactive</span>{% endif %}</td>
+      <td data-label="Actions" class="actions"><a class="btn ghost sm" href="{{ url_for('edit_user', uid=u.id) }}">Edit</a>{% if u.id != session.user_id %}{{ post_button(url_for('toggle_user', uid=u.id), 'Deactivate' if u.is_active else 'Reactivate', 'btn ghost sm') }}{% else %}<span class="small muted">Current account</span>{% endif %}</td>
+    </tr>{% else %}<tr><td colspan="5" class="muted">No accounts found.</td></tr>{% endfor %}</tbody></table></div>
   <p id="user-search-empty" class="empty" hidden>No accounts match your search.</p>
 </section>
+<style>
+#user-accounts-table tbody tr{transition:background-color .2s ease}
+.account-details-toggle{border:0;background:none;padding:0;color:inherit;font:inherit;font-weight:700;text-align:left;cursor:pointer}
+.account-extra{margin-top:.55rem;padding:.65rem .8rem;border-radius:10px;background:color-mix(in srgb,var(--accent) 5%,var(--surface));animation:account-reveal .18s ease both}
+.account-extra dl{display:grid;grid-template-columns:minmax(100px,auto) 1fr;gap:.25rem .8rem;margin:0;font-size:.83rem}.account-extra dt{font-weight:700;color:var(--muted)}.account-extra dd{margin:0;overflow-wrap:anywhere}
+@keyframes account-reveal{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+</style>
 <script>
 (() => {
- const input=document.getElementById('user-search'), sort=document.getElementById('user-sort'), body=document.querySelector('#user-accounts-table tbody'), empty=document.getElementById('user-search-empty');
+ const input=document.getElementById('user-search'),sort=document.getElementById('user-sort'),body=document.querySelector('#user-accounts-table tbody'),empty=document.getElementById('user-search-empty'),selectAll=document.getElementById('select-visible-users'),bulkButton=document.getElementById('bulk-deactivate');
  if(!input||!sort||!body)return;
  const rows=Array.from(body.querySelectorAll('tr[data-name]'));
- function render(){const q=input.value.trim().toLowerCase(); rows.forEach(r=>{r.hidden=!!q&&!['name','username','school','email','role','status'].some(k=>(r.dataset[k]||'').includes(q));});
- const visible=rows.filter(r=>!r.hidden); const [key,dir]=sort.value.split('-'); visible.sort((a,b)=>{let av=key==='created'?a.dataset.created:(a.dataset[key]||''), bv=key==='created'?b.dataset.created:(b.dataset[key]||''); return av.localeCompare(bv,undefined,{numeric:true})*(dir==='desc'?-1:1);}); visible.forEach(r=>body.appendChild(r)); empty.hidden=visible.length>0;}
- input.addEventListener('input',render);sort.addEventListener('change',render);render();
+ function updateBulk(){const boxes=Array.from(body.querySelectorAll('.user-select'));const checked=boxes.filter(b=>b.checked).length;bulkButton.disabled=!checked;selectAll.checked=boxes.length>0&&checked===boxes.length;selectAll.indeterminate=checked>0&&checked<boxes.length;}
+ function render(){const before=new Map(rows.filter(r=>!r.hidden).map(r=>[r,r.getBoundingClientRect().top]));const q=input.value.trim().toLowerCase();rows.forEach(r=>{r.hidden=!!q&&!['name','username','school','email','role','status'].some(k=>(r.dataset[k]||'').includes(q));});const visible=rows.filter(r=>!r.hidden);const [key,dir]=sort.value.split('-');visible.sort((a,b)=>{let av=key==='created'?a.dataset.created:(a.dataset[key]||''),bv=key==='created'?b.dataset.created:(b.dataset[key]||'');if(key==='role'){const rank=v=>v==='admin'?0:1;return (rank(av)-rank(bv))*(dir==='desc'?-1:1)}return av.localeCompare(bv,undefined,{numeric:true})*(dir==='desc'?-1:1)});visible.forEach(r=>body.appendChild(r));visible.forEach(r=>{const prior=before.get(r);if(prior===undefined||!r.animate)return;const delta=prior-r.getBoundingClientRect().top;if(Math.abs(delta)>1)r.animate([{transform:`translateY(${delta}px)`},{transform:'translateY(0)'}],{duration:220,easing:'ease-out'});});empty.hidden=visible.length>0;updateBulk();}
+ input.addEventListener('input',render);sort.addEventListener('change',render);
+ body.addEventListener('change',e=>{if(e.target.classList.contains('user-select'))updateBulk()});
+ selectAll.addEventListener('change',()=>{Array.from(body.querySelectorAll('.user-select')).forEach(b=>{if(!b.closest('tr').hidden)b.checked=selectAll.checked});updateBulk()});
+ body.addEventListener('click',e=>{const button=e.target.closest('.account-details-toggle');if(!button)return;const details=button.parentElement.querySelector('.account-extra');const open=button.getAttribute('aria-expanded')==='true';button.setAttribute('aria-expanded',String(!open));details.hidden=open;});
+ document.getElementById('bulk-user-form').addEventListener('submit',e=>{if(!confirm(`Deactivate ${body.querySelectorAll('.user-select:checked').length} selected account(s)?`))e.preventDefault()});
+ render();
 })();
 </script>
 {% endblock %}
