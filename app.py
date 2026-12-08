@@ -1575,7 +1575,13 @@ def loan_qr(loan_id):
 @require_login
 @require_role("Admin")
 def manage_users():
-    return render_template("manage_users.html", users=get_many("users", "id,username,full_name,email,school_id,role,department,course_year,is_active,created_at"))
+    accounts = get_many("users", "id,username,full_name,email,school_id,role,department,course_year,is_active,created_at")
+    visible_accounts = [
+        account for account in accounts
+        if (account.get("full_name") or "").strip().casefold() != "deleted user"
+        and not ((account.get("role") or "").casefold() == "support" and not account.get("is_active", True))
+    ]
+    return render_template("manage_users.html", users=visible_accounts)
 
 @app.route("/staff/users/create", methods=["GET", "POST"])
 @require_login
