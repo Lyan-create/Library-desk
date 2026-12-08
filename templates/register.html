@@ -28,7 +28,7 @@
       </div>
       <div class="grid-2">
         <div class="field"><label for="department">Department</label><select id="department" name="department"><option value="">Select department</option>{% for option in academic_choices.department %}<option value="{{ option }}" {{ 'selected' if request.form.department == option }}>{{ option }}</option>{% endfor %}</select><small class="field-live-error" id="department_error" aria-live="polite"></small></div>
-        <div class="field"><label for="course">Course</label><select id="course" name="course"><option value="">Select course</option>{% for option in academic_choices.course %}<option value="{{ option }}" {{ 'selected' if request.form.course == option }}>{{ option }}</option>{% endfor %}</select><small class="field-live-error" id="course_error" aria-live="polite"></small></div>
+        <div class="field"><label for="course">Course</label><select id="course" name="course" disabled><option value="">Select department first</option></select><small class="field-live-error" id="course_error" aria-live="polite"></small></div>
       </div>
       <div class="field"><label for="year_level">Year level</label><select id="year_level" name="year_level"><option value="">Select year level</option>{% for option in academic_choices.year_level %}<option value="{{ option }}" {{ 'selected' if request.form.year_level == option }}>{{ option }}</option>{% endfor %}</select><small class="field-live-error" id="year_level_error" aria-live="polite"></small></div>
       <div class="grid-2">
@@ -50,6 +50,31 @@
   if (!form) return;
   const submit = document.getElementById('register-submit');
   const status = document.getElementById('register-status');
+  const departmentSelect = document.getElementById('department');
+  const courseSelect = document.getElementById('course');
+  const coursesByDepartment = {{ courses_by_department|tojson }};
+  const selectedCourse = {{ request.form.get('course', '')|tojson }};
+  function refreshCourses(keepSelection = false) {
+    const options = coursesByDepartment[departmentSelect.value] || [];
+    const wanted = keepSelection ? selectedCourse : '';
+    courseSelect.replaceChildren();
+    const placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = !departmentSelect.value
+      ? 'Select department first'
+      : options.length ? 'Select course' : 'No courses listed for this department';
+    courseSelect.appendChild(placeholder);
+    options.forEach(name => {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      option.selected = name === wanted;
+      courseSelect.appendChild(option);
+    });
+    courseSelect.disabled = !departmentSelect.value || options.length === 0;
+  }
+  departmentSelect.addEventListener('change', () => refreshCourses());
+  refreshCourses(true);
   const ids = ['first_name','middle_name','surname','school_id','department','course','year_level','username','email','password','confirm'];
   const fields = ids.map(id => document.getElementById(id)).filter(Boolean);
   const requiredIds = ['first_name','surname','school_id','username','email','password','confirm'];

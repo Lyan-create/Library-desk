@@ -196,6 +196,58 @@ def academic_choices():
     return {kind: sorted(values, key=str.casefold) for kind, values in choices.items()}
 
 
+def academic_department_group(value):
+    """Normalize department names, including legacy names, for course matching."""
+    normalized = re.sub(r"[^A-Z0-9]", "", (value or "").upper())
+    if "ENGINEERING" in normalized:
+        return "engineering"
+    if any(term in normalized for term in ("TECHNICALTEACHER", "VOCATIONALTEACHER")):
+        return "technical_teacher_education"
+    if "LIBRARY" in normalized and ("INFORMATIONSCIENCE" in normalized or "BLISS" in normalized):
+        return "library_information_science"
+    if "ENTREPRENEURSHIP" in normalized:
+        return "entrepreneurship"
+    if any(term in normalized for term in ("BUSINESS", "MANAGEMENT")):
+        return "business_management"
+    if "TECHNOLOGY" in normalized or "COMPUTERSCIENCE" in normalized:
+        return "technology"
+    if "INSTRUCTION" in normalized or "TEACHEREDUCATION" in normalized:
+        return "instruction"
+    return None
+
+
+def academic_department_for_course(course):
+    """Associate known course codes and names with their academic department group."""
+    normalized = re.sub(r"[^A-Z0-9]", "", (course or "").upper())
+    if normalized.startswith(("BSCPE", "BSCE", "BSEE", "BSME", "BSCHE", "BSIE")) or "ENGINEERING" in normalized:
+        return "engineering"
+    if normalized.startswith(("BTVTED", "BTVTE")) or "TECHNICALTEACHER" in normalized:
+        return "technical_teacher_education"
+    if normalized.startswith(("BLISS", "BLIS")) or "LIBRARYANDINFORMATIONSCIENCE" in normalized:
+        return "library_information_science"
+    if normalized.startswith("BSENTREP") or "ENTREPRENEURSHIP" in normalized:
+        return "entrepreneurship"
+    if normalized.startswith(("BSBA", "BSHM", "BSTM", "BSBM", "BSA")) or any(
+        term in normalized for term in ("BUSINESS", "ACCOUNTANCY", "HOSPITALITY", "TOURISMMANAGEMENT")
+    ):
+        return "business_management"
+    if normalized.startswith(("BSIT", "BSCS", "BSIS", "ACT")) or any(term in normalized for term in ("INFORMATIONTECHNOLOGY", "COMPUTERSCIENCE")):
+        return "technology"
+    if normalized.startswith(("BEED", "BSED", "BTLED")) or any(
+        term in normalized for term in ("ELEMENTARYEDUCATION", "SECONDARYEDUCATION", "TEACHEREDUCATION")
+    ):
+        return "instruction"
+    return None
+
+
+def academic_courses_by_department(choices):
+    return {
+        department: [course for course in choices["course"]
+                     if academic_department_for_course(course) == academic_department_group(department)]
+        for department in choices["department"]
+    }
+
+
 
 def require_login(f):
     @wraps(f)
@@ -551,6 +603,7 @@ def home():
 @require_role("Admin")
 def register():
     choices = academic_choices()
+    courses_by_department = academic_courses_by_department(choices)
     if request.method == "POST":
         f = request.form
         first_name = f.get("first_name", "").strip()
@@ -588,8 +641,9 @@ def register():
                         or (year_level and not re.fullmatch(year_level_pattern, year_level))
                         or department not in choices["department"] and department
                         or course not in choices["course"] and course
+                        or course and (not department or academic_department_for_course(course) != academic_department_group(department))
                         or year_level not in choices["year_level"] and year_level):
-                    raise ValueError("Choose department, course, and year level from the available options.")
+                    raise ValueError("Choose a course that belongs to the selected department, and select academic details from the available options.")
                 academic_parts = [part for part in (course, year_level) if part]
                 course_year = " - ".join(academic_parts) or None
                 db.table("users").insert({
@@ -600,9 +654,11 @@ def register():
                 }).execute()
                 flash("Account created. You can now log in.", "success")
                 return redirect(url_for("login"))
+            except ValueError as error:
+                flash(str(error), "danger")
             except Exception:
                 flash("Registration failed. Your username, email, or school ID may already be registered.", "danger")
-    return render_template("register.html", academic_choices=choices)
+    return render_template("register.html", academic_choices=choices, courses_by_department=courses_by_department)
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
